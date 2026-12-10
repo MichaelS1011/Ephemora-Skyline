@@ -33,9 +33,16 @@ function resolveFileEntry(
   result: AnalysisResult,
   fileId: string,
 ): AnalysisResult["files"][number] | undefined {
+  // The cityMapper id first: its 12-hex prefix can be all decimal digits
+  // (~0.1% of files), and then it also matches the legacy positional shape —
+  // resolving positionally there would return another file or 404 a real one.
+  const byIdentity = result.files.find(
+    (f) => f.path === fileId || fileIdForPath(f.path) === fileId,
+  );
+  if (byIdentity) return byIdentity;
   const indexMatch = /^f-(\d+)$/.exec(fileId);
   if (indexMatch) return result.files[Number(indexMatch[1])];
-  return result.files.find((f) => f.path === fileId || fileIdForPath(f.path) === fileId);
+  return undefined;
 }
 
 /** Split file content into lines without line endings (CRLF-safe) */

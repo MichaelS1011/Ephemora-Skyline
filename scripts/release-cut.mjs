@@ -197,9 +197,25 @@ function note(bullet) {
   const lead = /^\*\*(.+?)\*\*/.exec(bullet)?.[1];
   if (!lead) die(`the note "${bullet.slice(0, 48)}…" has no bold lead sentence to advertise`);
   const body = bullet.slice(bullet.indexOf("**", 2) + 2).replace(/^[:.\s]+/, "");
-  const sentence = body.split(/(?<=[.])\s+/).find((s) => /\d/.test(s)) ?? "";
+  // A digit glued to a letter ("3D", "409s") names a thing, it does not measure
+  // one — counting it let a note about chunk splitting advertise a sentence that
+  // only looked numeric. Prefer a sentence that states a unit, then any measured
+  // one; the suite tally ("N cases pass") comes last, it belongs in the notes.
+  const measured = /(?<![A-Za-z\d])\d+(?:[.,]\d+)?(?![A-Za-z\d])/;
+  const unit = /(?<![A-Za-z\d])\d+(?:[.,]\d+)?\s*(?:KB|MB|GB|gzip|ms|fps|px|%|files|cases|points)/i;
+  const tally = /cases pass|type-check/i;
+  const sentences = body.split(/(?<=[.])\s+/).filter((s) => measured.test(s));
+  const sentence =
+    sentences.find((s) => unit.test(s) && !tally.test(s)) ??
+    sentences.find((s) => !tally.test(s)) ??
+    sentences[0] ??
+    "";
   let tail = sentence.trim().replace(/\.+$/, "");
-  if (tail.length > 200) tail = (tail.split(/,\s+/).find((c) => /\d/.test(c)) ?? "").trim();
+  if (tail.length > 200)
+    tail =
+      (tail.split(/[,:]\s+/).find((c) => measured.test(c) && unit.test(c)) ??
+        tail.split(/,\s+/).find((c) => /\d/.test(c)) ??
+        "").trim();
   return tail ? `- **${lead}** — ${tail}` : `- **${lead}**`;
 }
 const advertised = lines

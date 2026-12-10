@@ -15,4 +15,8 @@ regexes = [
   '''^sk_live_51HbQKdXyzABC1234defGHIjklMNOp$''',
   '''^ASIAABCDEFGHIJKLMNOP$''',
   '''^aK9d2Fq7Xz4Lm8Nr1Bv5Cs3Ty6Uw0Pg2Hj4Kl$''',
+  # a synthetic project key in backend/tests/still-analyzing.test.ts; the shape
+  # /^p-[0-9a-f]{16}$/ is the product's own contract (routes/verdicts.ts) so the
+  # test cannot rename it, and gitleaks' generic-api-key fires on name + entropy
+  '''^p-0123456789abcdef$''',
 ]

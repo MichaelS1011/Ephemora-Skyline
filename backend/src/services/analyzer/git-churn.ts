@@ -99,9 +99,75 @@ function parseRename(pathRaw: string): { from?: string; to: string } {
 }
 
 /**
+ * Undo git's C-style path quoting.
+ *
+ * The churn map is keyed by the project-relative path — the same string the walk
+ * read from the file system and the same string `orchestrator.ts` looks the
+ * entry up with. Git's numstat output does not print that string: it C-quotes
+ * any name it considers unusual, so `src/übersicht.ts` arrives as
+ * `"src/\303\274bersicht.ts"` and the lookup silently misses for every non-Latin
+ * file name (the churn dimension then reports itself as having run while not one
+ * of those buildings ever erodes). `core.quotePath=false` covers the byte cases,
+ * but names carrying a tab, a quote or any other control character stay quoted,
+ * so the parser has to decode them itself: octal escapes are raw bytes, hence
+ * the byte buffer and the single UTF-8 decode at the end.
+ *
+ * Residual limit, stated rather than papered over: a path whose ONLY oddity is a
+ * literal `=>` in its name is still read as a rename by `parseRename` — git
+ * prints such a name unquoted, and the arrow cannot be told apart from the
+ * rename marker without -z style output.
+ */
+export function unquoteGitPath(raw: string): string {
+  if (raw.length < 2 || raw[0] !== '"' || raw[raw.length - 1] !== '"') return raw;
+  const body = raw.slice(1, -1);
+  const bytes: number[] = [];
+  const SIMPLE: Record<string, number> = {
+    a: 7,
+    b: 8,
+    t: 9,
+    n: 10,
+    v: 11,
+    f: 12,
+    r: 13,
+    '"': 0x22,
+    "\\": 0x5c,
+  };
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i]!;
+    if (ch !== "\\") {
+      for (const b of Buffer.from(ch, "utf8")) bytes.push(b);
+      continue;
+    }
+    const next = body[i + 1];
+    if (next === undefined) {
+      bytes.push(0x5c);
+      break;
+    }
+    if (next in SIMPLE) {
+      bytes.push(SIMPLE[next]!);
+      i += 1;
+      continue;
+    }
+    const octal = /^[0-7]{1,3}/.exec(body.slice(i + 1));
+    if (octal) {
+      bytes.push(parseInt(octal[0], 8) & 0xff);
+      i += octal[0].length;
+      continue;
+    }
+    // Not an escape git emits — keep both characters verbatim.
+    bytes.push(0x5c);
+    for (const b of Buffer.from(next, "utf8")) bytes.push(b);
+    i += 1;
+  }
+  return Buffer.from(bytes).toString("utf8");
+}
+
+/**
  * Parse one `git log --numstat` numstat line ("added\tdeleted\tpath").
  * Binary files report "-\t-"; renames carry both old and new paths so the
- * caller can merge history forward.
+ * caller can merge history forward. Quoting applies per side of a rename —
+ * git quotes each complete path, never the brace form — so each side is
+ * unquoted on its own.
  */
 export function parseNumstatLine(
   line: string,
@@ -114,7 +180,12 @@ export function parseNumstatLine(
   const { from, to } = parseRename(pathRaw.trim());
   const added = addedRaw === "-" ? 0 : parseInt(addedRaw ?? "0", 10) || 0;
   const deleted = deletedRaw === "-" ? 0 : parseInt(deletedRaw ?? "0", 10) || 0;
-  return { path: to, added, deleted, renamedFrom: from };
+  return {
+    path: unquoteGitPath(to),
+    added,
+    deleted,
+    renamedFrom: from === undefined ? undefined : unquoteGitPath(from),
+  };
 }
 
 /**
@@ -126,7 +197,21 @@ export function parseNumstatLine(
  * a file that was deleted before the scan is simply not in the city.
  */
 export async function collectGitChurn(dirPath: string, timeoutMs = 120_000): Promise<ChurnResult> {
-  const args = ["-C", dirPath, "log", "--numstat", "--format=%H%x1f%aI%x1f%an", "--no-merges"];
+  // `core.quotePath=false` keeps a path a path: the default C-quotes every
+  // non-ASCII name, and a map keyed by `"src/\303\274bersicht.ts"` is never
+  // found by the `byPath.get("src/übersicht.ts")` the orchestrator performs.
+  // `unquoteGitPath` below still handles the names git quotes regardless
+  // (embedded tab, quote, control characters).
+  const args = [
+    "-c",
+    "core.quotePath=false",
+    "-C",
+    dirPath,
+    "log",
+    "--numstat",
+    "--format=%H%x1f%aI%x1f%an",
+    "--no-merges",
+  ];
   const { stdout } = await execFileAsync("git", args, {
     timeout: timeoutMs,
     maxBuffer: 64 * 1024 * 1024,

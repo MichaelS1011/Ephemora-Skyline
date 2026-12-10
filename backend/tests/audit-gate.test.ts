@@ -214,11 +214,13 @@ describe("dependency audit release gate", () => {
   it("says out loud when a waiver matches no finding today", () => {
     // A silent exception list is how a gate accumulates waivers nobody can
     // still check against reality. The shipped list is empty today, so this
-    // case injects one fixture entry and hands it a clean report.
+    // case injects one fixture entry and hands it a clean report. The dates are
+    // the far-future pair used by the cap cases: a waiver dated near today would
+    // turn these two green on the day it is written and red once it expires.
     const result = runAudit(
       { vulnerabilities: {}, metadata: { vulnerabilities: { high: 0, critical: 0 } } },
       0,
-      gateWithEntry("2026-10-04", "2026-12-01"),
+      gateWithEntry("2098-01-01", "2098-04-01"),
     );
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("PASS");
@@ -228,7 +230,7 @@ describe("dependency audit release gate", () => {
   });
 
   it("stays quiet about the waiver while a finding still carries it", () => {
-    const result = runAudit(bracesOnlyReport(), 1, gateWithEntry("2026-10-04", "2026-12-01"));
+    const result = runAudit(bracesOnlyReport(), 1, gateWithEntry("2098-01-01", "2098-04-01"));
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("· braces");
     expect(result.stderr).not.toContain("no finding carried it today");

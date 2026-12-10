@@ -179,13 +179,33 @@ export function validateCustomPattern(p: CustomPattern): string | null {
   return null;
 }
 
+/**
+ * A blank entry is the absence of a filter, not a filter — and honouring one is
+ * how a folder with a credential on line 1 answers "0 findings".
+ *
+ * `path.includes("")` is true for every path, so a blank in `excludePaths`
+ * excludes the whole repository; an allow-list whose only entry is `""` allows
+ * nothing at all, so every finding in the scan disappears while the city still
+ * renders. Both are one mistyped field away, and `"".split(",")` — the way an
+ * empty text field arrives from a form or a CI variable — answers `[""]`.
+ * `isExcludedPath()` and the UI's `normalizeExcludes()` already ignore blank
+ * needles for exactly this reason; the boundary is where the rule is enforced, so
+ * no consumer has to remember it. Entries that survive the trim are kept as typed.
+ */
 function strArray(v: unknown, cap: number, label: string, errors: string[]): string[] {
   if (v === undefined || v === null) return [];
   if (!Array.isArray(v)) {
     errors.push(`${label}: expected an array`);
     return [];
   }
-  const out = v.filter((x): x is string => typeof x === "string").slice(0, cap);
+  const out: string[] = [];
+  for (const entry of v) {
+    if (typeof entry !== "string") continue;
+    const value = entry.trim();
+    if (value.length === 0) continue;
+    out.push(value);
+    if (out.length >= cap) break;
+  }
   if (v.length > cap) errors.push(`${label}: truncated to ${cap} entries`);
   return out;
 }

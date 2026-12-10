@@ -2,7 +2,10 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import os from "os";
+import pino from "pino";
 import type { FindingCategory } from "../../models/index.js";
+
+const logger = pino({ name: "rule-packs" });
 
 /**
  * Rule packs — a named, versioned bundle of semgrep rules that a scan can be
@@ -82,11 +85,35 @@ interface RawManifest {
  */
 const RULE_ID_LINE = /^[ \t]*-[ \t]+id:[ \t]*[A-Za-z0-9][A-Za-z0-9._-]*[ \t]*$/gm;
 
-function countRules(dir: string): number {
+/**
+ * How many rules the pack can prove — `null` when a rule file could not be read.
+ *
+ * The count is what the manifest is held to (`declared !== actual` drops the
+ * pack), so a file the process cannot open does not become a zero: a pack that
+ * shows 9 of 12 rules in the UI is a wrong number, and a pack that shows none
+ * of them is the honest answer. `null` is the same verdict the unreadable
+ * `pack.json` above already gives. It stays visible in the log — a pack the
+ * user can no longer see is a state they have to be able to find again.
+ */
+function countRules(dir: string): number | null {
   let n = 0;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    logger.warn({ dir, err: String(error) }, "rule pack folder cannot be listed — pack skipped");
+    return null;
+  }
+  for (const entry of entries) {
     if (!entry.isFile() || !/\.ya?ml$/.test(entry.name)) continue;
-    const text = fs.readFileSync(path.join(dir, entry.name), "utf-8");
+    const file = path.join(dir, entry.name);
+    let text: string;
+    try {
+      text = fs.readFileSync(file, "utf-8");
+    } catch (error) {
+      logger.warn({ file, err: String(error) }, "rule file cannot be read — pack skipped");
+      return null;
+    }
     n += [...text.matchAll(RULE_ID_LINE)].length;
   }
   return n;
@@ -105,6 +132,7 @@ function readPack(dir: string, origin: "shipped" | "fetched"): RulePack | null {
   // pack shadow another.
   if (!PACK_ID.test(id) || id !== path.basename(dir)) return null;
   const actual = countRules(dir);
+  if (actual === null) return null;
   const declared = typeof raw.ruleCount === "number" ? raw.ruleCount : -1;
   // A pack that promises 12 rules and ships 9 is a lie in the UI, not a typo.
   if (declared !== actual) return null;
@@ -128,10 +156,23 @@ function readPack(dir: string, origin: "shipped" | "fetched"): RulePack | null {
   };
 }
 
+/**
+ * The packs one root offers. A root that cannot be read is an empty root, never
+ * a failed one: `listPacks()` reads both roots in one expression, and the
+ * shipped folder must still answer when the user's own folder is on a volume
+ * this process cannot open.
+ */
 function packsIn(root: string, origin: "shipped" | "fetched"): RulePack[] {
   if (!fs.existsSync(root)) return [];
   const out: RulePack[] = [];
-  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch (error) {
+    logger.warn({ root, origin, err: String(error) }, "rule pack root cannot be listed — skipped");
+    return [];
+  }
+  for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const pack = readPack(path.join(root, entry.name), origin);
     if (pack) out.push(pack);

@@ -20,7 +20,7 @@ import {
 } from "../src/services/security/local-rules.js";
 import type { SecurityIssue } from "../src/models/index.js";
 import { categoryOf } from "../src/services/security/categories.js";
-import { existsSync, mkdirSync, writeFileSync } from "fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { SEMGREP_RUN_BUDGET_MS, SEMGREP_CONCURRENT_BUDGET_MS } from "./helpers/budgets.js";
 
 /**
@@ -183,6 +183,130 @@ describe("Regel-Pack ephemora-core (#41)", () => {
     const res = resolveConfig({ rulePacks: ["nonexistent-pack"] });
     expect(res.errors.join(" ")).toContain("unknown pack");
     expect(res.config.rulePacks).toEqual([]);
+  });
+});
+
+/**
+ * #unbenannt (2026-12-04) — ein unauslesbares Regel-Pack war ein Ausfall für
+ * alle, nicht für sich selbst.
+ *
+ * Messung vor diesem Test: eine einzige `*.yaml`, die der Prozess nicht lesen
+ * kann (über `sudo cp -r` eingezogen, vom fremden Volume mit restriktiven
+ * Rechten), ließ `countRules()` mit EACCES aus `listPacks()` werfen. Dieselbe
+ * Ausnahme verließ uncaught
+ *   · `GET /api/rule-packs` — die Read-Route antwortete 500,
+ *   · `resolveConfig()` → `validatePackIds()` — der Scan-Start, und
+ *   · `applyRulePacks()` → `ruleDirsForScan()` — jeden Scan, auch den ohne Packwahl
+ *     über `defaultPackDirs()`.
+ * Der Nutzer konnte den Zustand nicht selbst beheben: die Route, die ihm die
+ * Packs zeigen würde, war dieselbe, die er brauchte, um ihn zu sehen.
+ *
+ * Der Rest des Moduls kennt die Regel längst: ein unauslesbares `pack.json`
+ * führt zu `readPack() → null`, also zu "dieses Pack gibt es für uns nicht".
+ * Für die Regeldateien galt sie nicht — derselbe Grundsatz fehlt dort, und er
+ * ist hier die Behebung, nicht eine neue Idee.
+ */
+describe("ein unauslesbares Regel-Pack bleibt die Sache dieses einen Packs", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "ephemora-skyline-packunread-"));
+
+  /**
+   * Ein Pack unter `base`, das mit seinem Manifest die Wahrheit sagt: `rules`
+   * yaml-Dateien mit genau `rules` Regeln. `yamlMode` macht die letzte davon
+   * unauslösbar (0o000), ohne die Ordnerrechte anzufassen.
+   */
+  const writePackInto = (base: string, id: string, rules: number, yamlMode?: number): void => {
+    const dir = path.join(base, id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path.join(dir, "pack.json"),
+      JSON.stringify({
+        id,
+        name: id,
+        ruleCount: rules,
+        license: "MIT",
+        source: "Eigenentwicklung",
+      }),
+    );
+    for (let i = 0; i < rules; i++) {
+      const file = path.join(dir, `r${i}.yaml`);
+      writeFileSync(file, `rules:\n  - id: ${id}-r${i}\n    message: m\n`);
+      if (yamlMode !== undefined && i === rules - 1) chmodSync(file, yamlMode);
+    }
+  };
+
+  const writePack = (id: string, opts: { rules?: number; yamlMode?: number } = {}): void =>
+    writePackInto(root, id, opts.rules ?? 1, opts.yamlMode);
+
+  const withFetchedRoot = <T>(dir: string, body: () => T): T => {
+    const prev = process.env.EPHEMORA_RULE_PACK_DIR;
+    process.env.EPHEMORA_RULE_PACK_DIR = dir;
+    try {
+      return body();
+    } finally {
+      if (prev === undefined) delete process.env.EPHEMORA_RULE_PACK_DIR;
+      else process.env.EPHEMORA_RULE_PACK_DIR = prev;
+    }
+  };
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("listet die lesbaren Packs weiter, wenn einer eine unauslesbare yaml trägt", () => {
+    writePack("readable-twin", { rules: 1 });
+    writePack("unreadable-rules", { rules: 1, yamlMode: 0o000 });
+
+    const ids = withFetchedRoot(root, () => {
+      // Rote Zeile vor der Behebung: EACCES wanderte durch listPacks() bis in die Route
+      expect(() => listPacks()).not.toThrow();
+      return listPacks().map((p) => p.id);
+    });
+
+    // Das Nachbarn-Pack bleibt sichtbar: containment, nicht pauschales Schweigen.
+    expect(ids).toContain("readable-twin");
+    // Das Pack mit der unlesbaren Regeldatei darf nicht mit einer Zahl erscheinen,
+    // die es nicht belegen kann — dieselbe Antwort, die ein unauslesbares pack.json gibt.
+    expect(ids).not.toContain("unreadable-rules");
+    // Der gelieferte Default-Pack ist von einem fremden Wurzelverzeichnis unberührt
+    expect(ids).toContain("ephemora-core");
+  });
+
+  it("lässt Scan-Start und Regelkanal laufen, obwohl ein Pack unauslesbar ist", () => {
+    writePack("readable", { rules: 1 });
+    writePack("unreadable-for-scan", { rules: 1, yamlMode: 0o000 });
+
+    withFetchedRoot(root, () => {
+      const errors: string[] = [];
+      expect(validatePackIds(["readable"], errors)).toEqual(["readable"]);
+      expect(errors).toEqual([]);
+      // Der Scan ohne Packwahl fällt auf den gelieferten Default zurück — auch
+      // dieser Weg liest die ganze Registry und durfte bisher an einer Datei
+      // aus dem Nutzerordner zerschellen.
+      expect(() => ruleDirsForScan([])).not.toThrow();
+      expect(ruleDirsForScan([]).length).toBeGreaterThan(0);
+      expect(ruleDirsForScan(["readable"])[0]).toContain("readable");
+      const cfg = resolveConfig({ rulePacks: ["readable"] });
+      expect(cfg.errors).toEqual([]);
+      expect(cfg.config.rulePacks).toEqual(["readable"]);
+    });
+  });
+
+  it("antwortet ohne Wurzel-Lesezugriff mit den anderen Packs statt mit 500", () => {
+    const unreadableRoot = path.join(root, "unreadable-root");
+    mkdirSync(unreadableRoot, { recursive: true });
+    writePackInto(unreadableRoot, "under-unreadable-root", 1);
+    chmodSync(unreadableRoot, 0o000);
+    try {
+      const ids = withFetchedRoot(unreadableRoot, () => {
+        expect(() => listPacks()).not.toThrow();
+        return listPacks().map((p) => p.id);
+      });
+      // Die unauslesbare eigene Wurzel liefert nichts — die gelieferte Wurzel weiter alles
+      expect(ids).not.toContain("under-unreadable-root");
+      expect(ids).toContain("ephemora-core");
+    } finally {
+      chmodSync(unreadableRoot, 0o755);
+    }
   });
 });
 

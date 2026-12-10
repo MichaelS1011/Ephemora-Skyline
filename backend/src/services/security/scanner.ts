@@ -347,7 +347,13 @@ export class SecurityScanner {
    * still reported whenever semgrep, gitleaks or ruff named it.
    */
   private filterForPath(issues: SecurityIssue[], filePath: string): SecurityIssue[] {
-    if (this.config.excludePaths.some((needle) => filePath.includes(needle))) return [];
+    // A blank needle matches every path, which would answer "no findings" for the
+    // whole folder. `resolveConfig()` normalises such an entry away; the guard is
+    // here as well because this is the same judgement `isExcludedPath()` makes for
+    // the analyzer, and the two filters have to agree for a config that did not
+    // come through the boundary (a stored or hand-built one) too.
+    if (this.config.excludePaths.some((needle) => needle.length > 0 && filePath.includes(needle)))
+      return [];
     return issues.filter((i) => this.configFilterAllows(i));
   }
 
