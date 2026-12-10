@@ -31,6 +31,23 @@ import { city as cityOf, file as fileOf } from "./helpers/cityFixture";
 const ID = "11111111-2222-4333-8444-555555555555";
 const NEW_ID = "66666666-7777-4888-9999-000000000000";
 
+const realSetTimeout = globalThis.setTimeout;
+
+/**
+ * `advanceTimersByTimeAsync` moves the fake clock but hands no real event-loop
+ * turn to the runner (measured: 0 of 10 calls), so the folder walk, the
+ * digests and the stubbed fetches of a rescan only advance when a fake timer
+ * happens to be due. On a loaded runner they never are: a fixed number of
+ * rounds runs out with the run still suspended, and the teardown under test
+ * never gets its window. Wait on the condition, yield a real turn each round.
+ */
+async function advanceUntil(reached: () => boolean, rounds = 200): Promise<void> {
+  for (let i = 0; i < rounds && !reached(); i += 1) {
+    await vi.advanceTimersByTimeAsync(1000);
+    await new Promise<void>((resolve) => realSetTimeout(resolve, 0));
+  }
+}
+
 // jsdom ships a Crypto object without SubtleCrypto; the browser on 127.0.0.1
 // has it, and the live path refuses to run without it.
 if (!globalThis.crypto?.subtle) {
@@ -162,10 +179,7 @@ describe("fullRescanLive teardown race", () => {
       );
 
       const run = fullRescanLive();
-      for (let i = 0; i < 10; i += 1) {
-        await vi.advanceTimersByTimeAsync(1000);
-        if (cityRequested) break;
-      }
+      await advanceUntil(() => cityRequested);
       expect(cityRequested).toBe(true);
 
       // The reader returns to the Landing while the city is still in flight.
@@ -208,10 +222,7 @@ describe("fullRescanLive teardown race", () => {
     );
 
     const run = fullRescanLive();
-    for (let i = 0; i < 10; i += 1) {
-      await vi.advanceTimersByTimeAsync(1000);
-      if (statusRequested) break;
-    }
+    await advanceUntil(() => statusRequested);
     expect(statusRequested).toBe(true);
 
     // The reader returns to the Landing while the scan is still running.
@@ -254,10 +265,7 @@ describe("fullRescanLive teardown race", () => {
       );
 
       const run = fullRescanLive();
-      for (let i = 0; i < 10; i += 1) {
-        await vi.advanceTimersByTimeAsync(1000);
-        if (statusRequested) break;
-      }
+      await advanceUntil(() => statusRequested);
       expect(statusRequested).toBe(true);
 
       // The reader returns to the Landing while this scan's percent is on its way.
@@ -301,10 +309,7 @@ describe("fullRescanLive teardown race", () => {
       );
 
       const run = fullRescanLive();
-      for (let i = 0; i < 10; i += 1) {
-        await vi.advanceTimersByTimeAsync(1000);
-        if (cityRequested) break;
-      }
+      await advanceUntil(() => cityRequested);
       expect(cityRequested).toBe(true);
 
       // The reader leaves and comes back to the same folder. The new watch owns
@@ -320,6 +325,55 @@ describe("fullRescanLive teardown race", () => {
       // The retired run is over, but its cleanup belongs to a screen it no
       // longer holds: the zero it used to leave behind erases the new progress.
       expect(useStore.getState().analysisProgress).toBe(70);
+    },
+  );
+
+  it(
+    "a server that answers only after a real turn still retires without painting",
+    { timeout: 20_000 },
+    async () => {
+      startLiveSession(
+        await pending(tree, [{ path: "src/a.ts", content: "const a = 1;\n", mtime: 1000 }]),
+      );
+
+      let statusRequested = false;
+      let resolveStatus!: (res: Response) => void;
+      const statusGate = new Promise<Response>((res) => {
+        resolveStatus = res;
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          // A real answer costs a real event-loop turn, the way it does on a
+          // loaded runner. A wait counted in clock advances hands out none, so
+          // the run used to stall before its first status request.
+          await new Promise<void>((resolve) => realSetTimeout(resolve, 0));
+          if (url.includes("/analyze-local")) return response({ id: NEW_ID });
+          if (url.includes("/api/status/")) {
+            statusRequested = true;
+            return statusGate;
+          }
+          if (url.includes("/city")) return response(city(NEW_ID));
+          return response({}, 404);
+        }),
+      );
+
+      const run = fullRescanLive();
+      await advanceUntil(() => statusRequested);
+      // The window was really entered. Without this line the assertions below
+      // would also hold for a run that never reached the server at all.
+      expect(statusRequested).toBe(true);
+
+      // The reader returns to the Landing while the verdict is in flight.
+      stopLiveSession();
+      resolveStatus(response({ status: "complete", progress: 100 }));
+      await run;
+
+      const s = useStore.getState();
+      expect(s.live.status).toBe("off");
+      expect(s.cityData?.analysisId).toBe(ID);
+      expect(s.analysisId).toBe(ID);
+      expect(s.analysisProgress).not.toBe(100);
     },
   );
 });
