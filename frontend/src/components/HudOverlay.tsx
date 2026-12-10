@@ -135,7 +135,15 @@ export function HudOverlay({ apiStatus }: HudOverlayProps) {
     };
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.code !== "KeyX" || e.metaKey || e.ctrlKey || e.repeat) return;
-      if (isTyping(e.target) || !!document.querySelector('[aria-modal="true"]')) return;
+      // The repo's modal law, in full (App.tsx): the share studio declares
+      // aria-modal="false" and is modal through its CLASS alone — checking
+      // only the ARIA half left X as the one shortcut that still fired over
+      // the open studio.
+      if (
+        isTyping(e.target) ||
+        !!document.querySelector('[aria-modal="true"], .panel-share-studio')
+      )
+        return;
       setXrayHeld(true);
     };
     const onKeyUp = (e: KeyboardEvent): void => {

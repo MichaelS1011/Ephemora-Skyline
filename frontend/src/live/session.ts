@@ -518,6 +518,10 @@ export async function fullRescanLive(): Promise<void> {
   const store = useStore.getState();
   store.setAnalysisProgress(0);
   live()({ status: "rescanning", progress: 0, error: "" });
+  // Set once this run learns that the screen moved on without it. From then on
+  // it writes no numbers there — least of all the zero that would blank out the
+  // progress of whoever took the screen over.
+  let retired = false;
   try {
     const excludes = s.pending.excludes.length > 0 ? s.pending.excludes : loadExcludes();
     const plan = await enumerate(s, excludes);
@@ -582,7 +586,10 @@ export async function fullRescanLive(): Promise<void> {
     // say stop.
     let transientErrors = 0;
     for (;;) {
-      if (s.stopped) return;
+      if (s.stopped) {
+        retired = true;
+        return;
+      }
       if (Date.now() > deadline) throw new Error("full scan timed out");
       await delay(1000);
       let status: { status?: string; progress?: number; error?: string };
@@ -595,6 +602,13 @@ export async function fullRescanLive(): Promise<void> {
         continue;
       }
       transientErrors = 0;
+      // The status fetch outran the check above: a reader who returned to the
+      // Landing while it was in flight must not get this scan's percent put on
+      // their screen.
+      if (s !== session || s.stopped) {
+        retired = true;
+        return;
+      }
       const progress = Math.round(status.progress ?? 0);
       useStore.getState().setAnalysisProgress(progress);
       live()({ progress });
@@ -604,6 +618,13 @@ export async function fullRescanLive(): Promise<void> {
     const cityRes = await fetch(`/api/result/${encodeURIComponent(id)}/city`);
     if (!cityRes.ok) throw new Error(`city HTTP ${cityRes.status}`);
     const city = (await cityRes.json()) as CityData;
+    // The city fetch outran the last loop check: a reader who returned to the
+    // Landing (or started a new folder) while it was in flight must not get
+    // this city painted under them, nor a watch resurrected for their old one.
+    if (s !== session || s.stopped) {
+      retired = true;
+      return;
+    }
     const { handle, name } = s.pending;
     // Retire the old session before the new city changes the store id.
     s.stopped = true;
@@ -622,6 +643,12 @@ export async function fullRescanLive(): Promise<void> {
     });
   } catch (error) {
     s.rescanning = false;
+    // A scan that failed after its session was retired answers to a screen
+    // nobody is on; the Landing's "off" band must not be overwritten.
+    if (s !== session || s.stopped) {
+      retired = true;
+      return;
+    }
     live()({
       status: "error",
       errorCode: "failed",
@@ -632,7 +659,7 @@ export async function fullRescanLive(): Promise<void> {
     if (!s.paused) schedule(s);
   } finally {
     s.rescanning = false;
-    useStore.getState().setAnalysisProgress(0);
+    if (!retired) useStore.getState().setAnalysisProgress(0);
   }
 }
 

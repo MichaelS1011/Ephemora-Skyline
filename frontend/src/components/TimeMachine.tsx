@@ -102,7 +102,21 @@ function TimeMachineContent({ currentId, onOpenCity }: TimeMachineProps) {
         setEras((prev) => ({ ...prev, [selectedId]: { state: "unavailable" } }));
       }
     })();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // An aborted ask leaves no answer behind, and the guard above reads a
+      // surviving `loading` placeholder as one: the re-selection then asks
+      // nothing and the era sits on the loading sentence for the rest of the
+      // session — close and reopen included, since `eras` outlives the panel.
+      // Only a still-unsolicited placeholder goes back; a `ready` or
+      // `unavailable` result stays.
+      setEras((prev) => {
+        if (prev[selectedId]?.state !== "loading") return prev;
+        const next = { ...prev };
+        delete next[selectedId];
+        return next;
+      });
+    };
   }, [open, selectedId, currentId]);
 
   if (!open) return null;

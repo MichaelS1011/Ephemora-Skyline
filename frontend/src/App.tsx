@@ -364,6 +364,15 @@ export default function App() {
           cam.exitOrbit();
           return;
         }
+        // The car is the store's other seat ("Two seats, one body at a time",
+        // enterDrive) — and like the aircraft it answers the universal exit
+        // key. Without this branch Escape fell through the chain and acted
+        // THROUGH the car: deselecting the dossier, drilling the view out
+        // under the wheels, or re-framing the overview with the reader in it.
+        if (cam.cameraMode === "drive") {
+          cam.exitDrive();
+          return;
+        }
         if (useStore.getState().showShortcuts) {
           setShowShortcuts(false);
           return;
@@ -404,7 +413,11 @@ export default function App() {
         cityData &&
         !useStore.getState().tourActive &&
         !useStore.getState().triageActive &&
-        !useStore.getState().cityOnly
+        !useStore.getState().cityOnly &&
+        // The seat owns the key while driving: CameraRig's keyboard law gives
+        // the car back on the very same C. Without this guard one press both
+        // leaves the car AND summons a resident behind the driver's back.
+        useStore.getState().cameraMode !== "drive"
       ) {
         e.preventDefault();
         useStore.getState().requestResidentCall();

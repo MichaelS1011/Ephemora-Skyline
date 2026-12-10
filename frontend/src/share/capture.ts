@@ -296,6 +296,9 @@ export class CityRecorder {
   private bytesSoFar = 0;
   private shotCssSize = { width: 0, height: 0 };
   private finishing: ((m: RecordingMeasurement) => void) | null = null;
+  private stopping: Promise<RecordingMeasurement> | null = null;
+  private takeEnded = false;
+  private finished: RecordingMeasurement | null = null;
   private waitingForFrame = false;
   private framingSince = 0;
   private framed = false;
@@ -392,45 +395,22 @@ export class CityRecorder {
     });
     this.chunks = [];
     this.bytesSoFar = 0;
+    this.takeEnded = false;
+    this.finished = null;
+    this.stopping = null;
     recorder.ondataavailable = (event) => {
       if (event.data && event.data.size > 0) {
         this.chunks.push(event.data);
         this.bytesSoFar += event.data.size;
       }
     };
-    recorder.onstop = () => {
-      const mime = recorder.mimeType || this.opts.mimeType;
-      const blob = new Blob(this.chunks, { type: mime.split(";")[0] });
-      let posterDataUrl: string | undefined;
-      try {
-        posterDataUrl = this.output.toDataURL("image/png");
-      } catch {
-        // A missing poster must never block the finished recording.
-      }
-      const measurement: RecordingMeasurement = {
-        blob,
-        posterDataUrl,
-        bytes: blob.size,
-        durationMs: Math.max(0, Math.round(window.performance.now() - this.startedAt)),
-        frames: this.telemetry.frames,
-        width: this.output.width,
-        height: this.output.height,
-        fps: format.fps,
-        mimeType: this.opts.mimeType,
-        scale: this.telemetry.scale,
-        drawnTexts: [...this.telemetry.drawnTexts],
-        shotCssSize: this.shotCssSize,
-        recorderMime: mime,
-        framed: this.framed,
-        cropped: this.telemetry.cropped,
-      };
-      this.teardown();
-      const done = this.finishing;
-      this.finishing = null;
-      done?.(measurement);
-    };
+    recorder.onstop = () => this.endTake(recorder);
     recorder.onerror = () => {
-      this.teardown();
+      // The browser killed the encoder and will not answer `onstop` — a
+      // backgrounded tab, a GPU process restart, a codec that refuses another
+      // frame. The chunks it already handed over are a watchable file, so the
+      // take ends here instead of leaving `stop()` waiting forever.
+      this.endTake(recorder);
     };
     this.recorder = recorder;
     this.startedAt = window.performance.now();
@@ -439,20 +419,66 @@ export class CityRecorder {
     this.opts.onEncoderStarted?.();
   }
 
+  /**
+   * Turn what the encoder handed over into the file and answer the pending
+   * `stop()`. Reached from `onstop` on a clean close and from `onerror` when
+   * the browser closes the encoder without ever answering `onstop`. Whichever
+   * arrives first ends the take; the other is ignored.
+   */
+  private endTake(recorder: MediaRecorder): void {
+    if (this.takeEnded) return;
+    this.takeEnded = true;
+    const mime = recorder.mimeType || this.opts.mimeType;
+    const blob = new Blob(this.chunks, { type: mime.split(";")[0] });
+    let posterDataUrl: string | undefined;
+    try {
+      posterDataUrl = this.output.toDataURL("image/png");
+    } catch {
+      // A missing poster must never block the finished recording.
+    }
+    const measurement: RecordingMeasurement = {
+      blob,
+      posterDataUrl,
+      bytes: blob.size,
+      durationMs: Math.max(0, Math.round(window.performance.now() - this.startedAt)),
+      frames: this.telemetry.frames,
+      width: this.output.width,
+      height: this.output.height,
+      fps: this.opts.format.fps,
+      mimeType: this.opts.mimeType,
+      scale: this.telemetry.scale,
+      drawnTexts: [...this.telemetry.drawnTexts],
+      shotCssSize: this.shotCssSize,
+      recorderMime: mime,
+      framed: this.framed,
+      cropped: this.telemetry.cropped,
+    };
+    this.teardown();
+    this.finished = measurement;
+    const done = this.finishing;
+    this.finishing = null;
+    this.stopping = null;
+    done?.(measurement);
+  }
+
   /** Close the encoder and resolve with the file plus what was measured. */
   stop(): Promise<RecordingMeasurement> {
+    if (this.finished) return Promise.resolve(this.finished);
     const recorder = this.recorder;
     if (!recorder) return Promise.reject(new RecorderUnavailable("not running"));
-    return new Promise<RecordingMeasurement>((resolve) => {
+    // A second close while the browser still owes the first `onstop` must join
+    // the take that is already closing, not replace its resolver — an
+    // overwritten resolver would leave the first caller waiting forever.
+    if (this.stopping) return this.stopping;
+    this.stopping = new Promise<RecordingMeasurement>((resolve) => {
       this.finishing = resolve;
+      // An encoder the browser already closed answers neither callback, so the
+      // take is ended here through the same door the callbacks use — a second
+      // builder of the measurement would be a second set of numbers for one file.
       if (recorder.state !== "inactive") recorder.stop();
-      else {
-        const measurement = this.measurement(recorder.mimeType || this.opts.mimeType);
-        this.teardown();
-        this.finishing = null;
-        resolve(measurement);
-      }
+      else this.endTake(recorder);
     });
+    return this.stopping;
   }
 
   /** Give the screen back. Safe to call more than once. */
@@ -469,25 +495,6 @@ export class CityRecorder {
       }
     }
     this.teardown();
-  }
-
-  private measurement(mime: string): RecordingMeasurement {
-    return {
-      blob: new Blob(this.chunks, { type: mime.split(";")[0] }),
-      bytes: 0,
-      durationMs: this.elapsedMs,
-      frames: this.telemetry.frames,
-      width: this.output.width,
-      height: this.output.height,
-      fps: this.opts.format.fps,
-      mimeType: this.opts.mimeType,
-      scale: this.telemetry.scale,
-      drawnTexts: [...this.telemetry.drawnTexts],
-      shotCssSize: this.shotCssSize,
-      recorderMime: mime,
-      framed: this.framed,
-      cropped: this.telemetry.cropped,
-    };
   }
 
   private frameShot(format: CaptureFormat): void {

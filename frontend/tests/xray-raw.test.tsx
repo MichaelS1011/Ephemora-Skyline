@@ -149,6 +149,8 @@ afterEach(() => {
   host?.remove();
   host = undefined;
   root = undefined;
+  // A leaked studio would make every later modal check in this file pass.
+  document.querySelectorAll(".panel-share-studio").forEach((el) => el.remove());
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -211,6 +213,37 @@ describe("(c) the X-ray is a key, not a surface", () => {
     });
     expect(plate(), "an X written into a field is not a command").toBeNull();
     input.remove();
+  });
+});
+
+/**
+ * Bugjagd 2026-12-04 — the studio is modal by the repo's own law
+ * (`App.tsx`: `[aria-modal="true"], .panel-share-studio`), and the studio
+ * itself declares `aria-modal="false"` (ShareStudio.tsx) — only the class
+ * makes it modal. The HUD's X guard checked the ARIA half only, so X was the
+ * one shortcut in the whole app that still fired over the open studio: raw
+ * numbers stood on the plate beside (and, while recording, inside the frame
+ * of) a dialog every other key honors. The guard must read the full law.
+ */
+describe("the share studio is modal for X too", () => {
+  it("holds nothing while the studio stands, and still answers once it is gone", () => {
+    mount("en", { hoveredId: RICH.id });
+    // The studio as it really renders: role dialog, aria-modal FALSE, the
+    // class alone carrying the modality.
+    const studio = document.createElement("div");
+    studio.className = "panel-share-studio";
+    studio.setAttribute("role", "dialog");
+    studio.setAttribute("aria-modal", "false");
+    document.body.append(studio);
+    pressX("keydown");
+    expect(plate(), "the studio owns the keyboard — no raw numbers may stand over it").toBeNull();
+    pressX("keyup");
+    studio.remove();
+    // Positive control: with the dialog gone the same press answers.
+    pressX("keydown");
+    expect(plate(), "out of the studio the key still works").not.toBeNull();
+    pressX("keyup");
+    expect(plate()).toBeNull();
   });
 });
 

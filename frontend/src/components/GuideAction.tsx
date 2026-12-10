@@ -82,6 +82,17 @@ export function GuideAction() {
     if (!guide) return;
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
+      // The field that holds the keyboard answers for its own Escape. This
+      // listener sits in the capture phase on `window` — above React's root
+      // container — so stopping a key here also mutes the element the reader is
+      // typing in: the search list stayed open and the resident vanished instead.
+      // The same guard `App.tsx` and `SecurityTour.tsx` apply before they act.
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      )
+        return;
       event.stopImmediatePropagation();
       cancelGuide();
     };

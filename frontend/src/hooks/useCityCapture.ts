@@ -37,6 +37,8 @@ export type CaptureErrorKey =
 
 export interface CaptureResult extends RecordingMeasurement {
   fileName: string;
+  /** The names opt-in this take was recorded with — not the live checkbox. */
+  showNames: boolean;
   previewUrl: string;
 }
 
@@ -74,7 +76,7 @@ export function useCityCapture() {
   } | null>(null);
 
   const recorderRef = useRef<CityRecorder | null>(null);
-  const pendingRef = useRef<{ fileName: string } | null>(null);
+  const pendingRef = useRef<{ fileName: string; showNames: boolean } | null>(null);
   const urlRef = useRef<string | null>(null);
   const timerRef = useRef<number | null>(null);
   const autoStopRef = useRef<number | null>(null);
@@ -211,6 +213,10 @@ export function useCityCapture() {
       }
       recorderRef.current = recorder;
       runIdRef.current += 1;
+      // Frozen with the take, like the file name: the release card describes
+      // the file this start produced, so the checkbox moving afterwards — the
+      // normal way to prepare the next take — cannot rewrite the card's
+      // privacy claim in either direction.
       pendingRef.current = {
         fileName: downloadFileName(
           options.city.repo.name,
@@ -218,6 +224,7 @@ export function useCityCapture() {
           options.showNames,
           extensionForMime(mimeType),
         ),
+        showNames: options.showNames,
       };
       lengthRef.current = options.length;
       sawConstructionRef.current = useStore.getState().buildPhase === "constructing";

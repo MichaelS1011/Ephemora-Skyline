@@ -62,9 +62,12 @@ export function ShareStudio() {
   const [format, setFormat] = useState<FormatId>("16x9");
   const [lengthId, setLengthId] = useState<string>("build");
   const [showNames, setShowNames] = useState(false);
-  const [imageResult, setImageResult] = useState<{ image: CityImage; previewUrl: string } | null>(
-    null,
-  );
+  const [imageResult, setImageResult] = useState<{
+    image: CityImage;
+    previewUrl: string;
+    /** The names opt-in this picture was created with — not the live checkbox. */
+    showNames: boolean;
+  } | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState(false);
   const imageUrlRef = useRef<string | null>(null);
@@ -153,13 +156,16 @@ export function ShareStudio() {
     const job = ++imageJobRef.current;
     setImageBusy(true);
     setImageError(false);
+    // Captured with the click, like the take itself: the card below answers
+    // for this picture, not for whatever the checkbox says when it is read.
+    const namesAtCapture = showNames;
     try {
-      const image = await captureCityImage(cityData, focusPath, format, showNames);
+      const image = await captureCityImage(cityData, focusPath, format, namesAtCapture);
       if (job !== imageJobRef.current) return;
       const previewUrl = URL.createObjectURL(image.blob);
       if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
       imageUrlRef.current = previewUrl;
-      setImageResult({ image, previewUrl });
+      setImageResult({ image, previewUrl, showNames: namesAtCapture });
       const selectedId = selectedUnit?.kind === "file" ? selectedUnit.id : null;
       if (selectedId) markPostcardCaptured(cityData, selectedId);
     } catch {
@@ -397,7 +403,7 @@ export function ShareStudio() {
         <ShareCard
           result={capture.result}
           lang={lang}
-          showNames={showNames}
+          showNames={capture.result.showNames}
           onAgain={() => {
             capture.reset();
           }}
@@ -408,7 +414,7 @@ export function ShareStudio() {
           image={imageResult.image}
           previewUrl={imageResult.previewUrl}
           lang={lang}
-          showNames={showNames}
+          showNames={imageResult.showNames}
           onAgain={clearImage}
         />
       )}

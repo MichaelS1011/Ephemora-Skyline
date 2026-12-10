@@ -31,6 +31,7 @@ const result: CaptureResult = {
   framed: true,
   cropped: 0,
   fileName: "ephemora-city-2026-10-21.mp4",
+  showNames: false,
   previewUrl: "blob:preview",
 };
 

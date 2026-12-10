@@ -996,6 +996,12 @@ export function Pedestrians({
   useEffect(() => {
     if (residentCall === lastCall.current) return;
     lastCall.current = residentCall;
+    // A reset is not a call. `setCityData` and `teardownVisit` put the counter
+    // back to 0 while this component keeps standing (the canvas remounts only
+    // for a rebuilt scene), so after one answered call every city swap — a
+    // Back/Forward on the same address, a TimeMachine switch — would otherwise
+    // read 0 as a fresh nonce and summon a resident nobody asked for.
+    if (residentCall === 0) return;
     // Pick a resident the reader can actually see: inside the quiet middle of
     // the frame, away from the left card, the mode bar and the dock. A ray
     // rejects anyone a tower hides. Only if nobody qualifies does the camera

@@ -90,6 +90,7 @@ export default defineConfig({
     globals: true,
     environment: "node",
     css: true,
+    setupFiles: ["./tests/setup-dom-globals.ts"],
     include: ["tests/**/*.{test,spec}.{ts,tsx}", "src/**/*.{test,spec}.{ts,tsx}"],
   },
 });

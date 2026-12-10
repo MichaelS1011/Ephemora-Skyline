@@ -85,6 +85,7 @@ export default [
         document: "readonly",
         navigator: "readonly",
         localStorage: "readonly",
+        sessionStorage: "readonly",
         fetch: "readonly",
         crypto: "readonly",
         console: "writable",
