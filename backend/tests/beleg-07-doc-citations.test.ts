@@ -45,9 +45,9 @@ describe("the test files the changelog and the readme cite", () => {
   });
 
   /**
-   * README.md:201 promises the counted runs ended with "no test skipped". A cited
-   * file is the evidence for a public claim, so a skip in it would quietly retire
-   * that claim.
+   * docs/UI_REVIEW.md:46 promises the counted runs ended with "no test
+   * skipped". A cited file is the evidence for a public claim, so a skip in
+   * it would quietly retire that claim.
    */
   it("cites no file that retired an assertion into a skip", () => {
     for (const entry of cited) {
@@ -342,10 +342,10 @@ describe("the README line citations inside this repository's own checks", () => 
     const veraltet: string[] = [];
     const ohneZitat: string[] = [];
     /**
-     * One comment can name two places and quote one sentence — "(README.md:119,
-     * README.md:123)" beside the offline paragraph is such a line. The quote has
-     * to be found at one of the positions a line names, not at each of them,
-     * or the check would demand a sentence twice.
+     * One comment can name two places and quote one sentence — a describe()
+     * that points at the offline paragraph and at the document describing it
+     * is such a line. The quote has to be found at one of the positions a line
+     * names, not at each of them, or the check would demand a sentence twice.
      */
     const dieselbeZeile = new Map<string, typeof funde>();
     for (const f of funde) {

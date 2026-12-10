@@ -165,7 +165,7 @@ function readmePublishedCounts(walked: WalkResult): {
   };
 }
 
-describe("the counts a stranger can read out of this tree", () => {
+describe("the counts a stranger can read out of this tree (README.md:94)", () => {
   it("claims no test file the tree does not hold", () => {
     const frontend = testFileCount("frontend/tests");
     const backend = testFileCount("backend/tests");
@@ -419,7 +419,7 @@ describe("the claims lane of 2026-10-14 (S1: no public number breaks)", () => {
     const consoleRows = rows.filter(
       (f) => f.type === "CONSOLE_USAGE" && !f.path.startsWith("teaching/uebungen/"),
     );
-    expect(consoleRows, "the CLI/test console rows moved").toHaveLength(17);
+    expect(consoleRows, "the CLI/test console rows moved").toHaveLength(20);
     expect(fixtureRows, "the intentional rule fixtures moved").toHaveLength(22);
     expect(teachingRows, "the teaching exercise rows moved").toHaveLength(16);
     expect(

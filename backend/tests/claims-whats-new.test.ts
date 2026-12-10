@@ -108,6 +108,40 @@ describe("the What's new block at the top of the README", () => {
     }
   });
 
+  it("advertises a measurement, not a sentence that only looks numeric", () => {
+    // A digit glued to a letter names a thing, it measures nothing: "the 3D
+    // world" is prose. One cut advertised exactly that while the very same note
+    // held the figure a reader could re-check. So when the note states a figure
+    // with a unit, that figure is what the block shows — and the suite tally,
+    // which belongs in the notes, is no substitute for it.
+    const measured = /(?<![A-Za-z\d])\d+(?:[.,]\d+)?(?![A-Za-z\d])/;
+    const unit =
+      /(?<![A-Za-z\d])\d+(?:[.,]\d+)?\s*(?:KB|MB|GB|gzip|ms|fps|px|%|files|cases|points)/i;
+    const tally = /cases pass|type-check/i;
+    const notes = sectionFor(version!)
+      .split("\n")
+      .filter((l) => l.trim().startsWith("- "));
+    const bullets = block
+      .split("\n")
+      .filter((l) => l.startsWith("- "))
+      .map((l) => l.slice(2));
+    for (const bullet of bullets) {
+      const lead = /^\*\*(.+?)\*\*/.exec(bullet)?.[1] ?? "";
+      const note = notes.find((n) => plain(n).includes(plain(lead)));
+      expect(note, `no ${version} note carries the lead "${lead}"`).toBeTruthy();
+      const offers = note!
+        .slice(note!.indexOf("**", 2) + 2)
+        .split(/(?<=[.])\s+/)
+        .some((s) => measured.test(s) && unit.test(s) && !tally.test(s));
+      if (!offers) continue;
+      const tail = bullet.replace(/^\*\*.+?\*\*:?\.?\s*—?\s*/, "");
+      expect(
+        tail,
+        `the note for "${lead}" states a figure with a unit, the block shows: ${tail.slice(0, 80)}`,
+      ).toMatch(unit);
+    }
+  });
+
   it("keeps the date a single line, not a salad", () => {
     const dates = block.split("\n").filter((l) => /^\d+\.\d+\.\d+ — \d{4}-\d{2}-\d{2}$/.test(l));
     expect(dates.length, "exactly one version-and-date line is expected").toBe(1);

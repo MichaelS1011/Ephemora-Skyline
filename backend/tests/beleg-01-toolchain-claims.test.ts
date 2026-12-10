@@ -38,7 +38,8 @@ function installedCopies(name: string): string[] {
     .map((dir) => json<{ version: string }>(`${dir}/${name}/package.json`).version);
 }
 
-describe("the runtime the documents ask for (README.md:26, docs/GETTING_STARTED.md:22-27)", () => {
+// README.md:26 — "Node 20.19+ or 22.12+"; docs/GETTING_STARTED.md:22-27 says the same
+describe("the runtime the documents ask for", () => {
   const engines = json<{ engines: { node: string; npm: string } }>("package.json").engines;
 
   it("matches the Node versions required by the installed Vite runtime", () => {
@@ -145,7 +146,8 @@ describe("TypeScript: the one number the documents may not disagree about", () =
   });
 });
 
-describe("the gates the README tells a reader to run (README.md:191-199)", () => {
+// README.md:134-142 — "runs five gates on every push to main"
+describe("the gates the README tells a reader to run", () => {
   const root = json<{ scripts: Record<string, string> }>("package.json");
   const gateCommands = ["lint", "type-check", "test", "build"];
 
@@ -164,7 +166,7 @@ describe("the gates the README tells a reader to run (README.md:191-199)", () =>
   });
 
   it("ships no advisory waiver now that Tailwind 4 dropped the braces path", () => {
-    // README.md:201 says the audit gate accepts high findings only when an
+    // README.md:144 says the audit gate accepts high findings only when an
     // entry names them. The braces entry went away with Tailwind 4: the lockfile
     // no longer resolves braces at all, so neither the waiver nor the override
     // that pinned it has a subject.
@@ -183,7 +185,7 @@ describe("the names and cadences a reader can check", () => {
     expect(json<{ name: string }>("package.json").name).toBe("ephemora-skyline");
   });
 
-  // README.md:21 "Dependencies are checked for advisories weekly by Dependabot"
+  // README.md:21 wears the Dependabot badge; the cadence is read from the workflow
   it("asks Dependabot weekly, as the badge claims", () => {
     const workflow = read(".github/dependabot.yml");
     const intervals = [...workflow.matchAll(/interval:\s*"?"?(\w+)/g)].map((m) => m[1]!);
@@ -191,7 +193,8 @@ describe("the names and cadences a reader can check", () => {
     expect(new Set(intervals)).toEqual(new Set(["weekly"]));
   });
 
-  it("keeps the two workspaces the README's install line promises (README.md:32)", () => {
+  // README.md:29 — "npm install && npm start"
+  it("keeps the two workspaces the README's install line promises", () => {
     expect(json<{ workspaces: string[] }>("package.json").workspaces).toEqual([
       "frontend",
       "backend",

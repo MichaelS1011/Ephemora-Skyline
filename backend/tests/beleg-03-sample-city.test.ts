@@ -10,11 +10,11 @@ import type { CityDir, CityFile } from "../src/utils/cityMapper.js";
  * BELEG-02 — what the sample city actually holds, and how a folder admits which
  * files it did not read.
  *
- * Claim source: README.md (the caption rows and the honesty bullets) and
+ * Claim source: README.md (the Screens caption and the honesty bullets) and
  * CHANGELOG.md (the measurements it quotes for the sample city). Data source:
  * the demo payload the `/api/demo` route serves and the city payload
  * `cityMapper` builds from it — plus the drop accounting the pipeline writes.
- * Nothing here reads a sentence out of the document it is checking.
+ * The pointers are comments; no test here parses a document at runtime.
  */
 
 const demo = getDemoResult();
@@ -32,7 +32,7 @@ const walkTree = (node: CityDir): void => {
 };
 walkTree(city.tree);
 
-describe("the caption over the built city (README.md:157)", () => {
+describe("the caption over the built city (README.md:114)", () => {
   it("ships 74 sample files", () => {
     expect(demo.summary.totalFiles).toBe(74);
     expect(demo.files).toHaveLength(74);
@@ -41,7 +41,7 @@ describe("the caption over the built city (README.md:157)", () => {
   });
 
   it("raises six districts over them", () => {
-    // README.md:157 "74 sample files in six districts"; the summary says the same
+    // six districts over them, and the summary says the same
     expect(demo.summary.totalDirectories).toBe(6);
     expect(city.tree.children).toHaveLength(6);
   });
@@ -58,9 +58,8 @@ describe("the caption over the built city (README.md:157)", () => {
   });
 
   it("draws the riskiest file as the critical one, and it is the tallest too", () => {
-    // README.md:157 "the riskiest file as a landmark tower";
-    // README.md:52-60 say what the two channels carry: height = complexity,
-    // beacon = findings weighted by risk.
+    // say what the two channels carry: height = complexity,
+    // beacon = findings weighted by risk, and the beacon sits on the landmark.
     const drawn: CityFile[] = [];
     const collect = (node: CityDir): void => {
       drawn.push(...node.detailFiles);
@@ -90,7 +89,7 @@ describe("the caption over the built city (README.md:157)", () => {
   });
 
   it("names its own alarm count: one of six plots carries a critical finding", () => {
-    // README.md:157 quotes the map's sentence "▲ 1 of 6 plots carries a critical finding"
+    // quotes the map's sentence "▲ 1 of 6 plots carries a critical finding"
     const withCritical = city.tree.children.filter((d) => d.findingsBySeverity.P0 > 0);
     expect(withCritical).toHaveLength(1);
     expect(withCritical[0]!.name).toBe("backend");
@@ -98,7 +97,7 @@ describe("the caption over the built city (README.md:157)", () => {
   });
 });
 
-describe("the finding cards the captions describe (README.md:162, CHANGELOG.md)", () => {
+describe("the finding cards the captions describe (CHANGELOG.md)", () => {
   it("shows eight findings in seven files", () => {
     expect(allFindings).toHaveLength(8);
     expect(new Set(allFindings.map((f) => f.file)).size).toBe(7);
@@ -129,7 +128,8 @@ describe("the finding cards the captions describe (README.md:162, CHANGELOG.md)"
     for (const [engine, ran] of Object.entries(provenance)) {
       expect(ran, `the demo claims ${engine} ran`).toBe(false);
     }
-    // README.md:32 "The demo uses sample files and findings; no scanner ran on that city."
+    // the entry screen shows sample files with sample findings, and the city
+    // says which engines never ran on them
     expect(city.unverifiedEngines.length).toBeGreaterThan(0);
   });
 });
@@ -163,8 +163,8 @@ describe("the district badge's three states, measured on the sample city (CHANGE
   });
 });
 
-describe("the nine reasons a file gives for not joining a scan (README.md:105)", () => {
-  // README.md:105 "counted by the reason they left"
+describe("the nine reasons a file gives for not joining a scan", () => {
+  // README.md:73 — "counted by why they left"; the summary adds them up.
   const documented = [
     "pathTooLong",
     "unsafePath",
@@ -177,7 +177,7 @@ describe("the nine reasons a file gives for not joining a scan (README.md:105)",
     "preview",
   ] as const;
 
-  it("counts exactly nine reasons, the nine the README lists", () => {
+  it("counts exactly nine reasons, and no tenth", () => {
     expect(Object.keys(emptyDroppedFiles()).sort()).toEqual([...documented].sort());
   });
 
@@ -201,7 +201,7 @@ describe("the nine reasons a file gives for not joining a scan (README.md:105)",
   });
 
   it("refuses a count it cannot read instead of inventing one", () => {
-    // README.md:105 promises the numbers arrive together and reconstructable:
+    // the two sides' counts arrive together and reconstructable:
     // a garbage field must not become a number the UI quotes.
     expect(sanitizeDropped({ pathTooLong: 7, tooLarge: -3, unsupportedFormat: "nine" })).toEqual({
       ...emptyDroppedFiles(),

@@ -275,7 +275,7 @@ describe("the surface a stranger reads", () => {
           /updateCheck:\s*parsed\.updateCheck !== false/,
         );
         // The entry document's own sentence must not disagree with that
-        // default: measured 2026-11-01, README.md:73 said the hourly check
+        // default: measured 2026-11-01, the README said the hourly check
         // "stays off until you turn it on" while prefs.ts started it true and
         // the landing page already asked — the same claim, two answers.
         const readme = read("README.md");
@@ -422,18 +422,12 @@ describe("the surface a stranger reads", () => {
 
   it("uses one repository address, the one the metadata carries", () => {
     const slug = repoSlug();
-    // The comparison table README prints names three other projects and links
-    // to them, so a reader can check the sentence (added 2026-11-01, stars and
-    // licences measured that day). Those are the OTHER project's addresses, not
-    // a second address for this one: they are allowed here by name, and any
-    // owner/repo address that is neither this repository nor one of these three
-    // still fails. An entry no public document names any more is a stale
-    // exception, so the list is read back out of the same walk.
-    const otherProjects = new Set([
-      "acaudwell/Gource",
-      "srizzon/git-city",
-      "MaibornWolff/codecharta",
-    ]);
+    // No public document names a comparison project any more — the README's
+    // four-cities table was cut in the 2026-11-26 clean-up. Any owner/repo
+    // address that is not this repository's own is therefore a second address
+    // and fails. The former allow-list lived here and was deleted with the
+    // table that justified it.
+    const otherProjects = new Set<string>();
     const offenders: string[] = [];
     const named: string[] = [];
     for (const rel of SURFACES) {
@@ -449,12 +443,7 @@ describe("the surface a stranger reads", () => {
         offenders.push(`${rel}: ${match[0]}`);
       }
     }
-    for (const project of otherProjects) {
-      expect(
-        named,
-        `${project} is allowed by this check but no public document names it — delete the entry or write the sentence that needs it`,
-      ).toContain(project);
-    }
+    expect(named, "no comparison project is named in the public documents").toEqual([]);
     expect(
       offenders,
       "a second address for this repository is an address nobody gave us:\n" + offenders.join("\n"),

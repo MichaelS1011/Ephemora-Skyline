@@ -5,10 +5,10 @@ import { mapResultToCityData, type CityDir } from "../src/utils/cityMapper.js";
 /**
  * BELEG-02 — the semantic-zoom claim, measured at both ends of its own range.
  *
- * README.md:64: "Scale-independent semantic zoom. The overview draws one block per
- * top-level folder — ten folders or ten thousand, the picture stays readable. …
- * Files that are not drawn show honestly as a podium (“+N more files”), never
- * silently dropped."
+ * README.md:56: "One block per top-level folder, ten or ten thousand". The
+ * sentence used to add a podium for the files the overview does not draw; the
+ * README cut it with the rest of the caption, the mechanism is still here, and
+ * the check stays.
  *
  * A claim about independence of size can only be checked at two sizes, so the same
  * shape is built at ten top-level folders and at ten thousand, and the relations
@@ -90,7 +90,7 @@ function atScale(blocks: number) {
   };
 }
 
-describe("one block per top-level folder, whatever the folder count (README.md:64)", () => {
+describe("one block per top-level folder, whatever the folder count (README.md:56)", () => {
   const ten = atScale(10);
   const tenThousand = atScale(10_000);
 

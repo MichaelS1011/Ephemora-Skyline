@@ -7,15 +7,18 @@ the tool at its own folder: **is this product clean by its own rules?**
 
 Baseline after the 0.4.4 rule work: **0 findings, 0 `CMD_INJECTION`** under
 the policy below. The **default profile** (no fixture exclusion, console on)
-still reports **55 findings** — 22 intentional rule fixtures, 16 rows in
+still reports **58 findings** — 22 intentional rule fixtures, 16 rows in
 `teaching/uebungen/` (the 11 planted flaws of the two exercises — 10 of them
 visible without the optional engines — plus 4 second-channel reports on the
-same lines and one deliberate `CONSOLE_USAGE` judgment item), and 17
-`CONSOLE_USAGE` lines in CLI/test code — because those are the product's
-default answer, not this gate's exclusion. The delivered default list is
-`docs/self-scan-findings.ndjson` (regenerated 2026-11-14 with `ruff` on
-`PATH`; a machine without the optional engines reports fewer, and it says
-which ones it skipped).
+same lines and one deliberate `CONSOLE_USAGE` judgment item), and 20
+`CONSOLE_USAGE` lines: 18 in the CLI scripts, one in a frontend test, and one
+`console.warn` in `backend/src/server/analysis-store.ts` — because those are
+the product's default answer, not this gate's exclusion. The delivered default
+list is `docs/self-scan-findings.ndjson` (regenerated 2026-12-04 with
+`gitleaks` and `ruff` on `PATH`, offline; with `--online` and `semgrep` on
+`PATH` two more rows appear, both second opinions on teaching lines the list
+already carries; a machine without the optional engines reports fewer, and it
+says which ones it skipped).
 
 ## What the gate runs
 
@@ -46,7 +49,7 @@ globally.**
 |     3 | `SSRF`                  | `backend/tests/fixtures/regeln/ssrf.js`                                                                                                                                                                                                                                                                         | B — intentional fixture, exact fixture directory excluded from the self-scan only.                                                                                                                                                |
 |     2 | `CORS`                  | `backend/tests/fixtures/regeln/cors.js`                                                                                                                                                                                                                                                                         | B — intentional fixture, exact fixture directory excluded from the self-scan only.                                                                                                                                                |
 |     2 | `INSECURE_HTTP`         | `scripts/pack-check.mjs`                                                                                                                                                                                                                                                                                        | A — loopback health probes (`127.0.0.1`, `localhost`, `[::1]`) are not network hops; public HTTP URLs still fire.                                                                                                                 |
-|     2 | `VULNERABLE_DEPENDENCY` | `package-lock.json` (`GHSA-g3hv-75wg-m249`, minimatch < 11.0.1)                                                                                                                                                                                                                                                 | C — real advisory; root `overrides.minimatch` pins 11.0.4. `npm audit` is now 0/0/0/0/0.                                                                                                                                          |
+|     2 | `VULNERABLE_DEPENDENCY` | `package-lock.json` (`GHSA-g3hv-75wg-m249`, minimatch < 11.0.1)                                                                                                                                                                                                                                                 | C — real advisory; closed by a root `overrides` pin. The override set measured 2026-12-04 is `cross-spawn` `^7.1.2`, `minimatch` `^11.0.8`, `ws` `^8.23.1`; `npm audit` prints 0/0/0/0/0.                                         |
 |     2 | `WEAK_RANDOMNESS`       | `backend/tests/fixtures/regeln/weak-random.js`                                                                                                                                                                                                                                                                  | B — intentional fixture, exact fixture directory excluded from the self-scan only.                                                                                                                                                |
 
 Fixture total: 22 findings in `backend/tests/fixtures/regeln/`; they remain
