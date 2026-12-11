@@ -146,7 +146,7 @@ describe("TypeScript: the one number the documents may not disagree about", () =
   });
 });
 
-// README.md:134-142 — "runs five gates on every push to main"
+// README.md:136-144 — "runs five gates on every push to main"
 describe("the gates the README tells a reader to run", () => {
   const root = json<{ scripts: Record<string, string> }>("package.json");
   const gateCommands = ["lint", "type-check", "test", "build"];
@@ -166,7 +166,7 @@ describe("the gates the README tells a reader to run", () => {
   });
 
   it("ships no advisory waiver now that Tailwind 4 dropped the braces path", () => {
-    // README.md:144 says the audit gate accepts high findings only when an
+    // README.md:146 says the audit gate accepts high findings only when an
     // entry names them. The braces entry went away with Tailwind 4: the lockfile
     // no longer resolves braces at all, so neither the waiver nor the override
     // that pinned it has a subject.

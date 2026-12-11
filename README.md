@@ -33,6 +33,8 @@ Open **http://127.0.0.1:4173**. The first screen asks what you want to do: **Exp
 
 No clone, no build: every release since v0.3.0 carries `ephemora-skyline-<version>.tgz` on [the releases page](https://github.com/MichaelS1011/Ephemora-Skyline/releases); unpack into an empty folder and run `npm install ./ephemora-skyline-<version>.tgz && node_modules/.bin/ephemora-skyline` (`--port`, `--no-open`). Optional on `PATH`: `gitleaks`, `semgrep`, `osv-scanner`, `ruff` — without them the city says which checks did not run.
 
+Or just look: [the hosted demo city](https://michaels1011.github.io/Ephemora-Skyline/) is the app's own demo, baked into the page — `backend/tests/demo-city-baked.test.ts` compares those bytes with what the backend answers. No install, and nothing leaves the tab: measured 2026-12-11, the page contacted no host but its own. It cannot scan your folder — a hosted page has no backend to hand one to — so no picker is offered there and the city says what it is next to its name: "◈ Sample findings · no scan".
+
 ## What it is for
 
 - **Code your agent wrote.** A repo that grew faster than anyone could review it: the shape in one screen, then a walk to the risky files.
@@ -141,4 +143,4 @@ npm run build                 # production build, both packages
 node scripts/audit-gate.mjs   # dependency audit
 ```
 
-4,218 cases measured 2026-12-11 (3,143 frontend, 1,075 backend) — the same 374 files a clone carries. The audit gate fails on high/critical findings except those accepted in `scripts/audit-gate.mjs` with a dated re-check; the waiver list is empty. `npm audit` prints 0 findings (2026-12-04): three root `overrides` pin the advisory paths closed — `cross-spawn` 7.1.2, `minimatch` 11.0.10, `ws` 8.23.1, the versions `package-lock.json` holds. Self-scan: `npm run self-scan` ([policy](./docs/SELF_SCAN.md)). Gates and PR checklist: **[CONTRIBUTING.md](./CONTRIBUTING.md)**. Strings need English and German; 3D changes need a real-GPU screenshot.
+4,219 cases measured 2026-12-11 (3,143 frontend, 1,076 backend) — the same 374 files a clone carries. The audit gate fails on high/critical findings except those accepted in `scripts/audit-gate.mjs` with a dated re-check; the waiver list is empty. `npm audit` prints 0 findings (2026-12-04): three root `overrides` pin the advisory paths closed — `cross-spawn` 7.1.2, `minimatch` 11.0.10, `ws` 8.23.1, the versions `package-lock.json` holds. Self-scan: `npm run self-scan` ([policy](./docs/SELF_SCAN.md)). Gates and PR checklist: **[CONTRIBUTING.md](./CONTRIBUTING.md)**. Strings need English and German; 3D changes need a real-GPU screenshot.

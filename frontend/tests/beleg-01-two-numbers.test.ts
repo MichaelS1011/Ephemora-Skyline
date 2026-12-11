@@ -9,7 +9,7 @@ import { UNCHECKED_COLOR } from "../src/city/palette";
  *
  * The excluded-folders field caps the list at fifty — a fact of the code, since
  * the README no longer prints the number — and names the grey for ground no
- * scanner looked at as `#6b6a63` (README.md:52).
+ * scanner looked at as `#6b6a63` (README.md:54).
  * The suite already walks both mechanisms — `frontend/tests/scan-excludes.test.tsx:101`
  * and the heat-grid tests — but each of them compares behaviour against the module's
  * own constant, so changing the constant to 40, or the grey to another hex, kept
@@ -49,7 +49,7 @@ describe("the excluded-folders list caps at fifty", () => {
   });
 });
 
-describe("the grey that says nobody looked (README.md:52)", () => {
+describe("the grey that says nobody looked (README.md:54)", () => {
   it("is the #6b6a63 the table names", () => {
     expect(UNCHECKED_COLOR.toLowerCase()).toBe("#6b6a63");
   });

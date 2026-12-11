@@ -43,8 +43,8 @@ vi.mock("child_process", () => ({
 /**
  * BELEG-02 — the scan-configuration table the README prints.
  *
- * Claim source: README.md:100 — the profile table, the "Nine switchable
- * categories", the custom-pattern sentence — and README.md:94, which
+ * Claim source: README.md:102 — the profile table, the "Nine switchable
+ * categories", the custom-pattern sentence — and README.md:96, which
  * "switches off the update check, OSV, dependency checks, Semgrep" and the
  * Docker pull, with docs/GETTING_STARTED.md:132-135 describing what it closes.
  * Data source: the presets `resolveConfig()` applies, the category table the
@@ -53,7 +53,7 @@ vi.mock("child_process", () => ({
  * of the README.
  */
 
-describe("nine categories a scan can be switched by (README.md:100)", () => {
+describe("nine categories a scan can be switched by (README.md:102)", () => {
   /**
    * The README's sentence names nine groups in order. The labels below are what
    * FINDING_CATEGORIES carries; the count and the order are the claim.
@@ -104,7 +104,7 @@ describe("nine categories a scan can be switched by (README.md:100)", () => {
   });
 });
 
-describe("the profile table (README.md:100)", () => {
+describe("the profile table (README.md:102)", () => {
   const base = defaultScanConfig();
 
   it("offers the four profiles the table has rows for", () => {
@@ -179,7 +179,7 @@ describe("your own patterns (docs/SCANNERS.md:9)", () => {
   });
 
   it("stops at the twenty-five the sentence names", () => {
-    // README.md:100 — "up to 25 regex patterns"; backend/tests/scan-config.test.ts:74
+    // README.md:102 — "up to 25 regex patterns"; backend/tests/scan-config.test.ts:74
     // already shows a longer list being cut, this pins the number itself.
     expect(MAX_CUSTOM_PATTERNS).toBe(25);
     const many = Array.from({ length: 26 }, (_, i) => ({
@@ -193,8 +193,8 @@ describe("your own patterns (docs/SCANNERS.md:9)", () => {
     expect(errors.join(" ")).toContain(`truncated to ${MAX_CUSTOM_PATTERNS}`);
   });
 
-  it("runs the ReDoS canary before a pattern is ever run (README.md:100)", () => {
-    // README.md:100 — "each checked against a ReDoS canary"
+  it("runs the ReDoS canary before a pattern is ever run (README.md:102)", () => {
+    // README.md:102 — "each checked against a ReDoS canary"
     const rejected = resolveConfig({
       customPatterns: [{ id: "BLOWUP", regex: "(a|aa)*b", severity: "P1", message: "x" }],
     });
@@ -209,7 +209,7 @@ describe("your own patterns (docs/SCANNERS.md:9)", () => {
   });
 });
 
-describe("the docker fallback the offline switch closes (README.md:94, README.md:94, docs/GETTING_STARTED.md:132)", () => {
+describe("the docker fallback the offline switch closes (README.md:96, README.md:96, docs/GETTING_STARTED.md:132)", () => {
   const previous = process.env["SKYLINE_OFFLINE"];
   /**
    * `SEMGREP_DOCKER=0` is how a machine says "my Docker is not an engine source"
@@ -240,7 +240,7 @@ describe("the docker fallback the offline switch closes (README.md:94, README.md
 
       const inspected = calls.filter((c) => c[1] === "image");
       expect(inspected, "the offline path never asked the local image store").toHaveLength(1);
-      // README.md:91 names this image and this tag
+      // README.md:93 names this image and this tag
       expect(inspected[0]![3]).toBe("semgrep/semgrep:1.162.0");
       expect(
         calls.filter((c) => c[1] === "run"),

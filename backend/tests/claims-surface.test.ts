@@ -548,4 +548,46 @@ describe("the claims lane of 2026-10-14 (S1: no public number breaks)", () => {
       /'\/api': 'http:\/\/localhost:4000'/,
     );
   });
+
+  it("K — the hosted-demo sentence quotes the demo mark the city really renders", () => {
+    const sentence = read("README.md")
+      .split("\n")
+      .find((line) => line.includes("michaels1011.github.io/Ephemora-Skyline"));
+    expect(
+      sentence,
+      "README.md lost the hosted-demo sentence — the first look a stranger gets, and the " +
+        "only place that says what the page can and cannot do",
+    ).toBeTruthy();
+    // The line the city shows next to its name, read out of the dictionary the
+    // render path uses (`HudOverlay.tsx` prints `hud.demoSynth` while
+    // `apiStatus === "demo"`) rather than copied into the document. The
+    // sentence used to paraphrase it as "it was not analysed", which no screen
+    // has ever said.
+    const onScreen = /"hud\.demoSynth": \{\s*en: "([^"]+)"/.exec(
+      read("frontend/src/i18n/dict.ts"),
+    )![1]!;
+    const quoted = /"([^"]+)"/.exec(sentence!);
+    expect(
+      quoted,
+      `the sentence must put the city line in quotes, so a reader can compare — the mark ` +
+        `says "${onScreen}"`,
+    ).toBeTruthy();
+    const strip = (value: string): string => value.replace(/^◈\s*/, "");
+    expect(
+      strip(quoted![1]!),
+      `the README quotes a city line the app no longer renders — the mark says "${onScreen}"`,
+    ).toBe(strip(onScreen));
+    expect(sentence, "the hosted page cannot scan the reader's folder — say so").toMatch(
+      /cannot scan your folder/,
+    );
+    expect(sentence, "and the folder picker is not offered there — say so too").toMatch(/picker/);
+    expect(sentence, "an undated 'nothing leaves the tab' is a claim, not a measurement").toMatch(
+      /\d{4}-\d{2}-\d{2}/,
+    );
+    const cited = "backend/tests/demo-city-baked.test.ts";
+    expect(
+      sentence,
+      `the sentence must name the guard that proves the bake (${cited} exists: ${exists(cited)})`,
+    ).toContain(cited);
+  });
 });

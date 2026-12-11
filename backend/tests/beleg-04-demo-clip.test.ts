@@ -5,7 +5,7 @@ import path from "path";
 /**
  * BELEG-02 — the numbers the demo clip is sold with.
  *
- * README.md:114 states the clip's seconds, frame size, rate and weight in one
+ * README.md:116 states the clip's seconds, frame size, rate and weight in one
  * sentence and adds "No sound, no cuts, no sped-up frames". CHANGELOG.md
  * repeats them. The data is the bytes of docs/assets/demo-city.mp4: an ISO
  * base-media file states its own track list, timescale, sample count and
@@ -17,7 +17,7 @@ import path from "path";
 const FILE = path.resolve(import.meta.dirname, "../../docs/assets/demo-city.mp4");
 const bytes = readFileSync(FILE);
 
-/** What README.md:114 promises about this file. */
+/** What README.md:116 promises about this file. */
 const claimed = (() => {
   const md = readFileSync(path.resolve(import.meta.dirname, "../../README.md"), "utf-8");
   const m = md.match(
@@ -150,7 +150,7 @@ const gifFrames = (gif: Buffer): number => {
   return frames;
 };
 
-describe("the clip's stated shape (README.md:114)", () => {
+describe("the clip's stated shape (README.md:116)", () => {
   it("is the frame size README names", () => {
     expect(trackSize()).toEqual({ width: claimed.width, height: claimed.height });
   });
@@ -204,7 +204,7 @@ describe("one visit, filmed as it happens (CHANGELOG.md)", () => {
     expect(found.filter((b) => b.type === "mdat")).toHaveLength(1);
   });
 
-  it("opens on a loop that runs where a video cannot (README.md:114)", () => {
+  it("opens on a loop that runs where a video cannot (README.md:116)", () => {
     const md = readFileSync(path.resolve(import.meta.dirname, "../../README.md"), "utf-8");
     const m = md.match(
       /(\d+) seconds of that build, (\d+) frames at (\d+) × (\d+) and ([\d.]+) fps, ([\d,]+) KB/,

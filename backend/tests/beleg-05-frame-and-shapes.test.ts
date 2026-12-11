@@ -5,7 +5,7 @@ import { maskSecretText } from "../src/services/security/redact.js";
 /**
  * BELEG-02 — what a finding card quotes, and what it must not quote.
  *
- * README.md:60 promises "Every finding carries file, line, matched line with two
+ * README.md:62 promises "Every finding carries file, line, matched line with two
  * lines either side, rule and fingerprint"; docs/PRIVACY.md:15 promises "a finding stores
  * the line it was found on plus a two-line code frame" and names the token
  * shapes the erasure hides "GitHub, AWS, Slack, Google, Stripe, OpenAI, npm,
@@ -21,7 +21,7 @@ const FILE = [
   "line 5", //                            5
 ].join("\n");
 
-describe("the frame around the line the rule matched (README.md:60)", () => {
+describe("the frame around the line the rule matched (README.md:62)", () => {
   it("quotes two lines on either side of a finding in the middle of a file", () => {
     const frame = buildSnippet(FILE, 3)!;
     expect(frame.line).toBe("const query = db.find(a, b);");

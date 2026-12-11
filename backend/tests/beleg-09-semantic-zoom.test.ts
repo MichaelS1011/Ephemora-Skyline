@@ -5,7 +5,7 @@ import { mapResultToCityData, type CityDir } from "../src/utils/cityMapper.js";
 /**
  * BELEG-02 — the semantic-zoom claim, measured at both ends of its own range.
  *
- * README.md:56: "One block per top-level folder, ten or ten thousand". The
+ * README.md:58: "One block per top-level folder, ten or ten thousand". The
  * sentence used to add a podium for the files the overview does not draw; the
  * README cut it with the rest of the caption, the mechanism is still here, and
  * the check stays.
@@ -90,7 +90,7 @@ function atScale(blocks: number) {
   };
 }
 
-describe("one block per top-level folder, whatever the folder count (README.md:56)", () => {
+describe("one block per top-level folder, whatever the folder count (README.md:58)", () => {
   const ten = atScale(10);
   const tenThousand = atScale(10_000);
 

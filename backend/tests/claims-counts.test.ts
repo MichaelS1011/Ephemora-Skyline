@@ -165,7 +165,7 @@ function readmePublishedCounts(walked: WalkResult): {
   };
 }
 
-describe("the counts a stranger can read out of this tree (README.md:94)", () => {
+describe("the counts a stranger can read out of this tree (README.md:96)", () => {
   it("claims no test file the tree does not hold", () => {
     const frontend = testFileCount("frontend/tests");
     const backend = testFileCount("backend/tests");

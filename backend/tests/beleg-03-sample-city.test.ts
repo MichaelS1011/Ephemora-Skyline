@@ -32,7 +32,7 @@ const walkTree = (node: CityDir): void => {
 };
 walkTree(city.tree);
 
-describe("the caption over the built city (README.md:114)", () => {
+describe("the caption over the built city (README.md:116)", () => {
   it("ships 74 sample files", () => {
     expect(demo.summary.totalFiles).toBe(74);
     expect(demo.files).toHaveLength(74);
@@ -164,7 +164,7 @@ describe("the district badge's three states, measured on the sample city (CHANGE
 });
 
 describe("the nine reasons a file gives for not joining a scan", () => {
-  // README.md:73 — "counted by why they left"; the summary adds them up.
+  // README.md:75 — "counted by why they left"; the summary adds them up.
   const documented = [
     "pathTooLong",
     "unsafePath",

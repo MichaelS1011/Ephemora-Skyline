@@ -11,7 +11,7 @@ import path from "path";
 const REPO = path.resolve(import.meta.dirname, "../..");
 const read = (rel: string): string => readFileSync(path.join(REPO, rel), "utf-8");
 
-describe("the Apache-2.0 relicensing (README.md:134)", () => {
+describe("the Apache-2.0 relicensing (README.md:136)", () => {
   it("puts the unmodified licence text in LICENSE", () => {
     const license = read("LICENSE");
     expect(license).toMatch(/Apache License\s+Version 2\.0, January 2004/);
