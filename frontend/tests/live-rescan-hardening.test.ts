@@ -24,6 +24,7 @@ import { t } from "../src/i18n";
 import type { CityData } from "../src/city/types";
 import type { DirEntry, DirHandle } from "../src/hooks/useLocalAnalysis/picker";
 import { city as cityOf, file as fileOf } from "./helpers/cityFixture";
+import { advanceUntil } from "./helpers/timers";
 
 const ID = "11111111-2222-4333-8444-555555555555";
 const NEW_ID = "66666666-7777-4888-9999-000000000000";
@@ -201,11 +202,10 @@ describe("fullRescanLive failure seams", () => {
       );
 
       const run = fullRescanLive();
-      // Stepped one second at a time; four 1s polls sit well inside the budget.
-      for (let i = 0; i < 10; i += 1) {
-        await vi.advanceTimersByTimeAsync(1000);
-        if (useStore.getState().analysisId === NEW_ID) break;
-      }
+      // The store id changes only at the end of a successful rescan
+      // (session.ts:635), so this waits for the verdict instead of for a round
+      // count that a loaded runner may never reach.
+      await advanceUntil(() => useStore.getState().analysisId === NEW_ID);
       await run;
 
       const s = useStore.getState();
@@ -236,12 +236,10 @@ describe("fullRescanLive failure seams", () => {
       );
 
       const run = fullRescanLive();
-      // Stepped one second at a time: the restarted watch loop reschedules its
-      // own poll, and one big advance would drown in its promise chain.
-      for (let i = 0; i < 30; i += 1) {
-        await vi.advanceTimersByTimeAsync(1000);
-        if (useStore.getState().live.status === "error") break;
-      }
+      // The error band is the verdict the budget produces (session.ts:652); a
+      // round count is not, and the restarted poll reschedules its own timer
+      // every second, so one big advance would drown in its promise chain.
+      await advanceUntil(() => useStore.getState().live.status === "error");
       await run;
 
       // 15 failures are budgeted (continue), the 16th exceeds the budget and the

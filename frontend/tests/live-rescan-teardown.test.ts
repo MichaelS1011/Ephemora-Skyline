@@ -27,26 +27,12 @@ import { EMPTY_LIVE_STATE, type LiveFileMeta, type PendingLiveScan } from "../sr
 import type { CityData } from "../src/city/types";
 import type { DirEntry, DirHandle } from "../src/hooks/useLocalAnalysis/picker";
 import { city as cityOf, file as fileOf } from "./helpers/cityFixture";
+import { advanceUntil } from "./helpers/timers";
 
 const ID = "11111111-2222-4333-8444-555555555555";
 const NEW_ID = "66666666-7777-4888-9999-000000000000";
 
 const realSetTimeout = globalThis.setTimeout;
-
-/**
- * `advanceTimersByTimeAsync` moves the fake clock but hands no real event-loop
- * turn to the runner (measured: 0 of 10 calls), so the folder walk, the
- * digests and the stubbed fetches of a rescan only advance when a fake timer
- * happens to be due. On a loaded runner they never are: a fixed number of
- * rounds runs out with the run still suspended, and the teardown under test
- * never gets its window. Wait on the condition, yield a real turn each round.
- */
-async function advanceUntil(reached: () => boolean, rounds = 200): Promise<void> {
-  for (let i = 0; i < rounds && !reached(); i += 1) {
-    await vi.advanceTimersByTimeAsync(1000);
-    await new Promise<void>((resolve) => realSetTimeout(resolve, 0));
-  }
-}
 
 // jsdom ships a Crypto object without SubtleCrypto; the browser on 127.0.0.1
 // has it, and the live path refuses to run without it.
