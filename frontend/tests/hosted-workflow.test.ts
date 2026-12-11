@@ -19,7 +19,10 @@ describe("Pages publishes only a gated static hosted build", () => {
     const tests = at("npm test");
     const audit = at("node scripts/audit-gate.mjs");
     const build = at('VITE_HOSTED_DEMO=1 npm run build --workspace frontend -- --base="$BASE"');
-    const upload = at("actions/upload-pages-artifact@v4");
+    // No version in the anchor: this test orders the steps, it does not pin
+    // the action. A pinned version turns every Dependabot bump red — which is
+    // exactly what happened to PR #9 on 2026-11-30.
+    const upload = at("actions/upload-pages-artifact");
 
     expect(lint).toBeLessThan(types);
     expect(types).toBeLessThan(tests);
