@@ -21,6 +21,7 @@ import {
 } from "./targeting";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { VoxelTerrain } from "./VoxelTerrain";
+import { ForgePreviewWindow } from "../ui/ForgePreviewWindow";
 import {
   applyThirdPersonCamera,
   avatarForward,
@@ -107,19 +108,28 @@ function Controls({
     };
     const click = (event: MouseEvent) => {
       if (!target) return;
+      const store = useForgeStore.getState();
       if (event.button === 2 && target.blockId) {
-        useForgeStore.getState().removeNode(target.blockId);
+        store.removeNode(target.blockId);
       } else if (event.button === 0) {
         if (phase === "connect" && target.blockId) {
-          useForgeStore.getState().selectNode(target.blockId);
+          store.selectNode(target.blockId);
+        } else if (phase === "build" && target.blockId) {
+          store.selectNode(target.blockId === store.selectedNodeId ? null : target.blockId);
+          // A locked pointer hides every cursor, so the inspector would open
+          // behind a canvas that still eats the clicks.
+          document.exitPointerLock?.();
         } else if (phase === "build" && !target.occupied) {
-          useForgeStore.getState().place(target.cell);
+          store.place(target.cell);
         }
       }
     };
     const lock = () => {
       const state = useForgeStore.getState();
       if (locked || state.inventoryOpen || state.previewOpen) return;
+      // An open inspector lives in the DOM beside the canvas: locking the pointer
+      // here would swallow the clicks its buttons need.
+      if (state.phase === "build" && state.selectedNodeId !== null) return;
       try {
         const request = gl.domElement.requestPointerLock?.();
         void Promise.resolve(request).catch(() => onLockChange(false));
@@ -378,6 +388,9 @@ function Blocks({ graph }: { graph: ForgeGraph }) {
               center
               distanceFactor={11}
               position={[0, 0.1, BLOCK_SIZE / 2 + 0.04]}
+              // drei's default range reaches 16777271, which would float every
+              // label over the preview window and the side panels.
+              zIndexRange={[1, 0]}
               style={{ pointerEvents: "none" }}
             >
               <span className="forge-block-label">
@@ -478,6 +491,7 @@ export function VoxelWorld() {
           look={look}
         />
       </Canvas>
+      <ForgePreviewWindow />
       <button
         type="button"
         className="forge-view-toggle"

@@ -194,6 +194,9 @@ export const useForgeStore = create<ForgeState>((set, get) => {
         {
           nextBlock: next + 1,
           phase: "build",
+          // Placing is a continuing act: the inspector of another block would
+          // sit beside the crosshair and block the next click on the canvas.
+          selectedNodeId: null,
           notice: { kind: "info", key: "notice.placed" },
         },
       );

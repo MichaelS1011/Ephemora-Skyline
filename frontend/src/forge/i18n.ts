@@ -343,6 +343,84 @@ const COPY = {
   },
   "reset.confirm": { en: "Delete and start over", de: "Löschen und neu beginnen" },
 
+  "steps.aria": { en: "How a project comes together", de: "Wie ein Projekt entsteht" },
+  "steps.place": { en: "Place", de: "Platzieren" },
+  "steps.connect": { en: "Connect", de: "Verbinden" },
+  "steps.test": { en: "Test", de: "Testen" },
+  "steps.export": { en: "Export", de: "Exportieren" },
+  "steps.placeHint": {
+    en: "Pick a block, click the ground",
+    de: "Baustein wählen, auf den Boden klicken",
+  },
+  "steps.connectHint": {
+    en: "Every required output gets a target",
+    de: "Jeder nötige Ausgang bekommt ein Ziel",
+  },
+  "steps.testHint": {
+    en: "Click through your own build",
+    de: "Durch den eigenen Bau klicken",
+  },
+  "steps.exportHint": {
+    en: "Write a project that runs alone",
+    de: "Ein Projekt schreiben, das allein läuft",
+  },
+
+  "guide.kicker": { en: "FORGE · HOW IT WORKS", de: "FORGE · SO FUNKTIONIERT ES" },
+  "guide.title": {
+    en: "You place blocks, connect them, and then click through what you built.",
+    de: "Du platzierst Bausteine, verbindest sie und klickst dann durch, was du gebaut hast.",
+  },
+  "guide.body": {
+    en: "Four steps, always in this order. The bar above keeps your place in them.",
+    de: "Vier Schritte, immer in dieser Reihenfolge. Die Leiste oben zeigt, wo du stehst.",
+  },
+  "guide.blocks": {
+    en: "{count} blocks sit in the library and {native} of them are Ephemora-native. E opens the library, 1–0 takes the ten on the bar below.",
+    de: "{count} Bausteine liegen in der Bibliothek, {native} davon sind Ephemora-native. E öffnet sie, 1–0 nimmt die zehn aus der Leiste.",
+  },
+  "guide.preview": {
+    en: "V floats a running preview of your build over the world while you keep placing.",
+    de: "V lässt eine laufende Vorschau deines Baus über der Welt schweben, während du weiter platzierst.",
+  },
+  "guide.inspector": {
+    en: "Click a block you already placed to read its version, licence, upstream project and the renderer code that draws it.",
+    de: "Klicke auf einen bereits platzierten Baustein, um Version, Lizenz, Upstream-Projekt und den Renderer-Code zu lesen, der ihn zeichnet.",
+  },
+  "guide.close": { en: "Got it", de: "Verstanden" },
+  "guide.reopen": { en: "How FORGE works", de: "So funktioniert FORGE" },
+
+  "inspector.kicker": { en: "PLACED BLOCK", de: "PLATZIERTER BAUSTEIN" },
+  "inspector.title": { en: "Block details", de: "Baustein-Details" },
+  "inspector.type": { en: "Type", de: "Art" },
+  "inspector.renderer": { en: "Renderer", de: "Renderer" },
+  "inspector.version": { en: "Version", de: "Version" },
+  "inspector.license": { en: "Licence", de: "Lizenz" },
+  "inspector.upstream": { en: "Upstream project", de: "Upstream-Projekt" },
+  "inspector.ports": { en: "Ports", de: "Anschlüsse" },
+  "inspector.noPorts": { en: "No ports", de: "Keine Anschlüsse" },
+  "inspector.code": { en: "Renderer source", de: "Renderer-Quellcode" },
+  "inspector.codeNote": {
+    en: "The case in src/runtime.tsx that draws this block — the same file the export writes.",
+    de: "Der Fall in src/runtime.tsx, der diesen Baustein zeichnet — dieselbe Datei, die der Export schreibt.",
+  },
+  "inspector.codeMissing": {
+    en: "runtime.tsx holds no case for this renderer any more.",
+    de: "runtime.tsx enthält für diesen Renderer keinen Fall mehr.",
+  },
+  "inspector.remove": { en: "Delete block", de: "Baustein löschen" },
+
+  "preview.kicker": { en: "LIVE PREVIEW", de: "LIVE-VORSCHAU" },
+  "preview.toggle": { en: "Preview", de: "Vorschau" },
+  "preview.hint": {
+    en: "Running while you build. Local state only.",
+    de: "Läuft, während du baust. Nur lokaler Zustand.",
+  },
+  "preview.empty": {
+    en: "Place a block and it appears here.",
+    de: "Platziere einen Baustein, er erscheint hier.",
+  },
+  "preview.close": { en: "Close preview", de: "Vorschau schließen" },
+
   "port.products": { en: "Products", de: "Produkte" },
   "port.text": { en: "Text", de: "Text" },
   "port.user": { en: "User", de: "Benutzer" },

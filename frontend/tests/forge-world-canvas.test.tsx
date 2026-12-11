@@ -239,6 +239,34 @@ describe("FORGE world scene boundary", () => {
     window.dispatchEvent(walking);
     expect(walking.defaultPrevented).toBe(true);
   });
+
+  it("keeps every world label under the panels it can overlap", () => {
+    // Source guard, because jsdom never mounts the R3F tree: drei's default
+    // `zIndexRange` tops out at 16777271, which painted the block labels over
+    // the preview window and the side panels. The floor is the lowest z-index
+    // `forge.css` hands to a surface, so no label can win against one.
+    const world = readFileSync(resolve(process.cwd(), "src/forge/world/VoxelWorld.tsx"), "utf8");
+    const css = readFileSync(resolve(process.cwd(), "src/forge/forge.css"), "utf8");
+    const labels = world.match(/<Html\b[^>]*>/g) ?? [];
+    const ranges = [
+      ...world.matchAll(/<Html\b[^>]*?zIndexRange=\{\[(\d+),\s*(\d+)\]\}[^>]*>/g),
+    ].map((match) => [Number(match[1]), Number(match[2])] as const);
+    const floors = [...css.matchAll(/z-index:\s*(\d+)/g)].map((match) => Number(match[1]!));
+
+    expect(labels.length, "the world has no <Html> label left to guard").toBeGreaterThan(0);
+    expect(floors.length, "forge.css declares no z-index").toBeGreaterThan(0);
+    expect(ranges.length, "labels without a bounded zIndexRange").toBe(labels.length);
+
+    const floor = Math.min(...floors);
+    for (const [near, far] of ranges) {
+      const over = `label range [${near}, ${far}] over the floor ${floor}`;
+      expect(Math.max(near, far), over).toBeLessThan(floor);
+      expect(
+        Math.min(near, far),
+        `label range [${near}, ${far}] is inverted`,
+      ).toBeGreaterThanOrEqual(0);
+    }
+  });
 });
 
 function viewToggle(host: HTMLElement): HTMLButtonElement {

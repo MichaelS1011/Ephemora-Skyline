@@ -4,6 +4,8 @@ import { useStore } from "../../stores/useStore";
 import { forgeText } from "../i18n";
 import { ForgeLanguageSwitch } from "./ForgeLanguageSwitch";
 
+const STEPS = ["place", "connect", "test", "export"] as const;
+
 export function ForgeStarter() {
   const loadTemplate = useForgeStore((state) => state.loadTemplate);
   const startBlank = useForgeStore((state) => state.startBlank);
@@ -23,6 +25,14 @@ export function ForgeStarter() {
         <h1 id="forge-starter-title">{forgeText(lang, "starter.title")}</h1>
         <p>{forgeText(lang, "starter.body")}</p>
       </div>
+      <ol className="forge-starter-steps" aria-label={forgeText(lang, "steps.aria")}>
+        {STEPS.map((step, index) => (
+          <li key={step}>
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            <strong>{forgeText(lang, `steps.${step}`)}</strong>
+          </li>
+        ))}
+      </ol>
       <div className="forge-starter-grid">
         {FORGE_TEMPLATES.map((template, index) => (
           <button

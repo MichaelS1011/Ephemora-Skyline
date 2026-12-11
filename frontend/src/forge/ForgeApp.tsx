@@ -7,6 +7,8 @@ import { readiness } from "./validate";
 import { VoxelWorld } from "./world/VoxelWorld";
 import { ForgeStarter } from "./ui/ForgeStarter";
 import { ForgeConnectPanel } from "./ui/ForgeConnectPanel";
+import { ForgeGuide } from "./ui/ForgeGuide";
+import { ForgeInspector } from "./ui/ForgeInspector";
 import { ForgeTestView } from "./ui/ForgeTestView";
 import { ForgeLanguageSwitch } from "./ui/ForgeLanguageSwitch";
 import { useStore } from "../stores/useStore";
@@ -22,6 +24,24 @@ const PHASES: readonly {
   { id: "test", labelKey: "phase.test", index: "03" },
 ];
 
+const GUIDE_KEY = "ephemora-forge-guide-seen-v1";
+
+function guideSeen(): boolean {
+  try {
+    return localStorage.getItem(GUIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markGuideSeen(): void {
+  try {
+    localStorage.setItem(GUIDE_KEY, "1");
+  } catch {
+    // A disabled storage must not keep the explanation from showing.
+  }
+}
+
 type ExportStatus = {
   key: "export.download" | "export.directory" | "export.failed";
   vars?: Record<string, string | number>;
@@ -36,7 +56,10 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
   const setPhase = useForgeStore((state) => state.setPhase);
   const inventoryOpen = useForgeStore((state) => state.inventoryOpen);
   const setInventoryOpen = useForgeStore((state) => state.setInventoryOpen);
+  const previewOpen = useForgeStore((state) => state.previewOpen);
   const setPreviewOpen = useForgeStore((state) => state.setPreviewOpen);
+  const selectedNodeId = useForgeStore((state) => state.selectedNodeId);
+  const selectNode = useForgeStore((state) => state.selectNode);
   const notice = useForgeStore((state) => state.notice);
   const clearNotice = useForgeStore((state) => state.clearNotice);
   const reset = useForgeStore((state) => state.reset);
@@ -49,6 +72,7 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
   const [showAllBlocks, setShowAllBlocks] = useState(false);
   const [exportStatus, setExportStatus] = useState<ExportStatus | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const inventoryButtonRef = useRef<HTMLButtonElement>(null);
   const resetButtonRef = useRef<HTMLButtonElement>(null);
@@ -56,6 +80,7 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
   const resetCancelRef = useRef<HTMLButtonElement>(null);
   const resetConfirmRef = useRef<HTMLButtonElement>(null);
   const restoreStarterFocus = useRef(false);
+  const guideBaseline = useRef<number | null>(null);
 
   const missing = useMemo(() => readiness(graph, lang), [graph, lang]);
   const showStarter = graph.nodes.length === 0 && project.templateId === "new";
@@ -76,11 +101,26 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
   }, [essentialBlocks, query, showAllBlocks]);
 
   useEffect(() => {
-    if (missing.length > 0) {
-      setPreviewOpen(false);
-      if (phase === "test") setPhase("connect");
+    // The preview panel explains an incomplete build itself; only the test phase
+    // has to be left, because it claims to be the running product.
+    if (missing.length > 0 && phase === "test") setPhase("connect");
+  }, [missing.length, phase, setPhase]);
+
+  useEffect(() => {
+    if (showStarter) return;
+    const count = graph.nodes.length;
+    if (guideBaseline.current === null) {
+      guideBaseline.current = count;
+      if (!guideSeen()) {
+        markGuideSeen();
+        setGuideOpen(true);
+      }
+      return;
     }
-  }, [missing.length, phase, setPhase, setPreviewOpen]);
+    // The first block a reader places is the moment the explanation is done.
+    if (guideOpen && count > guideBaseline.current) setGuideOpen(false);
+    guideBaseline.current = count;
+  }, [graph.nodes.length, guideOpen, showStarter]);
 
   useEffect(() => {
     if (!inventoryOpen) return;
@@ -120,6 +160,18 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
           return;
         }
         if (showStarter) return;
+        if (guideOpen) {
+          setGuideOpen(false);
+          return;
+        }
+        if (selectedNodeId !== null) {
+          selectNode(null);
+          return;
+        }
+        if (previewOpen) {
+          setPreviewOpen(false);
+          return;
+        }
         setInventoryOpen(false);
         if (phase === "test") setPhase("build");
         document.exitPointerLock?.();
@@ -152,6 +204,14 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
         document.exitPointerLock?.();
         return;
       }
+      if (event.code === "KeyV") {
+        if (phase === "test") return;
+        event.preventDefault();
+        setInventoryOpen(false);
+        setPreviewOpen(!useForgeStore.getState().previewOpen);
+        document.exitPointerLock?.();
+        return;
+      }
       if (event.code.startsWith("Digit")) {
         const digit = event.code === "Digit0" ? 9 : Number(event.code.slice(5)) - 1;
         const id = HOTBAR_IDS[digit];
@@ -164,7 +224,22 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lang, redo, resetOpen, select, setInventoryOpen, setPhase, showStarter, phase, undo]);
+  }, [
+    guideOpen,
+    lang,
+    phase,
+    previewOpen,
+    redo,
+    resetOpen,
+    select,
+    selectNode,
+    selectedNodeId,
+    setInventoryOpen,
+    setPhase,
+    setPreviewOpen,
+    showStarter,
+    undo,
+  ]);
 
   const goToPhase = (next: ForgePhase) => {
     if (next !== "build" && graph.nodes.length === 0) return;
@@ -277,6 +352,34 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
           </nav>
           <div className="forge-topbar-actions">
             <ForgeLanguageSwitch />
+            <button
+              type="button"
+              className="forge-guide-button"
+              onClick={() => {
+                document.exitPointerLock?.();
+                setGuideOpen(true);
+              }}
+              aria-label={forgeText(lang, "guide.reopen")}
+              data-testid="forge-guide-open"
+            >
+              ?
+            </button>
+            {phase !== "test" && (
+              <button
+                type="button"
+                className={previewOpen ? "is-active" : ""}
+                onClick={() => {
+                  setInventoryOpen(false);
+                  setPreviewOpen(!previewOpen);
+                  document.exitPointerLock?.();
+                }}
+                aria-pressed={previewOpen}
+                disabled={graph.nodes.length === 0}
+                data-testid="forge-preview-toggle"
+              >
+                {forgeText(lang, "preview.toggle")} <kbd>V</kbd>
+              </button>
+            )}
             {phase !== "test" && (
               <button
                 ref={inventoryButtonRef}
@@ -385,6 +488,8 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
               </div>
             )}
 
+            {phase === "build" && !inventoryOpen && <ForgeInspector />}
+
             <div className="forge-help">
               {forgeText(lang, phase === "build" ? "controls.build" : "controls.connect")}
             </div>
@@ -489,6 +594,8 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
         ) : phase === "connect" ? (
           <ForgeConnectPanel onClose={() => goToPhase("build")} />
         ) : null}
+
+        {guideOpen && <ForgeGuide onClose={() => setGuideOpen(false)} />}
       </div>
 
       {resetOpen && (
