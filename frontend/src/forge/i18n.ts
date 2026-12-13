@@ -86,13 +86,12 @@ const COPY = {
     en: "Use the preview like a real app. Everything stays in this browser.",
     de: "Nutze die Vorschau wie eine echte App. Alles bleibt in diesem Browser.",
   },
-  "objective.metaOne": {
-    en: "{blocks} block · {connections} link",
-    de: "{blocks} Baustein · {connections} Verbindung",
-  },
-  "objective.metaMany": {
-    en: "{blocks} blocks · {connections} links",
-    de: "{blocks} Bausteine · {connections} Verbindungen",
+  "objective.blocksOne": { en: "{blocks} block", de: "{blocks} Baustein" },
+  "objective.blocksMany": { en: "{blocks} blocks", de: "{blocks} Bausteine" },
+  "objective.linksOne": { en: "{connections} link", de: "{connections} Verbindung" },
+  "objective.linksMany": {
+    en: "{connections} links",
+    de: "{connections} Verbindungen",
   },
 
   "readiness.one": { en: "One connection is missing.", de: "Eine Verbindung fehlt." },
@@ -284,6 +283,10 @@ const COPY = {
   "notice.placed": { en: "Block placed.", de: "Baustein platziert." },
   "notice.empty": { en: "There is no block here.", de: "Hier steht kein Baustein." },
   "notice.removed": { en: "Block removed.", de: "Baustein entfernt." },
+  "notice.testBlocked": {
+    en: "Cannot run the test yet: {message}",
+    de: "Testen ist noch nicht möglich: {message}",
+  },
   "notice.connected": { en: "Connection created.", de: "Verbindung hergestellt." },
   "notice.disconnected": { en: "Connection removed.", de: "Verbindung entfernt." },
   "notice.undone": { en: "Last change undone.", de: "Letzte Änderung rückgängig gemacht." },

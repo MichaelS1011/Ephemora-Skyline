@@ -1,5 +1,5 @@
 /** BUILD shell: one graph drives the world, the live test and the export. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FORGE_CATALOG, HOTBAR_IDS, catalogById } from "./catalog";
 import { generateProject, writeProject } from "./codegen";
 import { useForgeStore, type ForgePhase } from "./store";
@@ -82,6 +82,12 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
   const restoreStarterFocus = useRef(false);
   const guideBaseline = useRef<number | null>(null);
 
+  const closeGuide = useCallback(() => {
+    setGuideOpen(false);
+    // Seen is what closing or building means, not what opening promises.
+    markGuideSeen();
+  }, []);
+
   const missing = useMemo(() => readiness(graph, lang), [graph, lang]);
   const showStarter = graph.nodes.length === 0 && project.templateId === "new";
   const essentialBlocks = useMemo(
@@ -111,16 +117,13 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
     const count = graph.nodes.length;
     if (guideBaseline.current === null) {
       guideBaseline.current = count;
-      if (!guideSeen()) {
-        markGuideSeen();
-        setGuideOpen(true);
-      }
+      if (!guideSeen()) setGuideOpen(true);
       return;
     }
     // The first block a reader places is the moment the explanation is done.
-    if (guideOpen && count > guideBaseline.current) setGuideOpen(false);
+    if (guideOpen && count > guideBaseline.current) closeGuide();
     guideBaseline.current = count;
-  }, [graph.nodes.length, guideOpen, showStarter]);
+  }, [closeGuide, graph.nodes.length, guideOpen, showStarter]);
 
   useEffect(() => {
     if (!inventoryOpen) return;
@@ -161,7 +164,7 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
         }
         if (showStarter) return;
         if (guideOpen) {
-          setGuideOpen(false);
+          closeGuide();
           return;
         }
         if (selectedNodeId !== null) {
@@ -197,7 +200,19 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
         return;
       }
       if (event.code === "KeyP") {
-        if (readiness(useForgeStore.getState().graph, lang).length > 0) return;
+        const blockers = readiness(useForgeStore.getState().graph, lang);
+        if (blockers.length > 0) {
+          // A dead key reads as a broken key: name the first missing input.
+          event.preventDefault();
+          useForgeStore.setState({
+            notice: {
+              kind: "error",
+              key: "notice.testBlocked",
+              vars: { message: blockers[0]! },
+            },
+          });
+          return;
+        }
         event.preventDefault();
         setInventoryOpen(false);
         setPhase(useForgeStore.getState().phase === "test" ? "build" : "test");
@@ -225,6 +240,7 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [
+    closeGuide,
     guideOpen,
     lang,
     phase,
@@ -305,10 +321,18 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
       : nextActionKey === "objective.connectMissing"
         ? { message: missing[0] ?? "" }
         : undefined;
-  const metaKey =
-    graph.nodes.length === 1 && graph.edges.length === 1
-      ? "objective.metaOne"
-      : "objective.metaMany";
+  const metaLine = [
+    forgeText(
+      lang,
+      graph.nodes.length === 1 ? "objective.blocksOne" : "objective.blocksMany",
+      { blocks: forgeCount(lang, graph.nodes.length) },
+    ),
+    forgeText(
+      lang,
+      graph.edges.length === 1 ? "objective.linksOne" : "objective.linksMany",
+      { connections: forgeCount(lang, graph.edges.length) },
+    ),
+  ].join(" · ");
 
   return (
     <div className="forge-app" data-testid="forge-app" data-phase={phase}>
@@ -411,12 +435,7 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
             <div className="forge-objective" data-testid="forge-objective">
               <span>{forgeText(lang, "phase.count", { current: Number(phaseIndex) })}</span>
               <strong>{forgeText(lang, nextActionKey, nextActionVars)}</strong>
-              <small>
-                {forgeText(lang, metaKey, {
-                  blocks: forgeCount(lang, graph.nodes.length),
-                  connections: forgeCount(lang, graph.edges.length),
-                })}
-              </small>
+              <small>{metaLine}</small>
             </div>
 
             {missing.length > 0 && phase !== "connect" && (
@@ -503,7 +522,10 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
         )}
 
         {notice && (
-          <div className={`forge-notice forge-notice-${notice.kind}`} role="status">
+          <div
+            className={`forge-notice forge-notice-${notice.kind}`}
+            role={notice.kind === "error" ? "alert" : "status"}
+          >
             {notice.key ? forgeText(lang, notice.key, notice.vars) : notice.issue?.message[lang]}
           </div>
         )}
@@ -595,7 +617,7 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
           <ForgeConnectPanel onClose={() => goToPhase("build")} />
         ) : null}
 
-        {guideOpen && <ForgeGuide onClose={() => setGuideOpen(false)} />}
+        {guideOpen && <ForgeGuide onClose={closeGuide} />}
       </div>
 
       {resetOpen && (
