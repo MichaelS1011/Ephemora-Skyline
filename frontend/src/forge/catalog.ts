@@ -62,7 +62,7 @@ const GROUP_0: readonly CatalogEntry[] = [
     license: "Apache-2.0",
     source: "https://github.com/MichaelS1011/Ephemora-Skyline",
     ports: [{ id: "click", kind: "event:click", direction: "out" }],
-    color: PALETTE[0],
+    color: PALETTE[7],
   },
   {
     id: "forge-text",
@@ -81,7 +81,7 @@ const GROUP_0: readonly CatalogEntry[] = [
       { id: "text", kind: "data:text", direction: "in" },
       { id: "ui", kind: "struct:ui", direction: "out" },
     ],
-    color: PALETTE[0],
+    color: PALETTE[5],
   },
   {
     id: "forge-gallery",
@@ -100,7 +100,7 @@ const GROUP_0: readonly CatalogEntry[] = [
       { id: "products", kind: "data:product", direction: "out" },
       { id: "ui", kind: "struct:ui", direction: "out" },
     ],
-    color: PALETTE[0],
+    color: PALETTE[1],
   },
   {
     id: "forge-cart",
@@ -120,7 +120,7 @@ const GROUP_0: readonly CatalogEntry[] = [
       { id: "store", kind: "state:store", direction: "in" },
       { id: "order", kind: "data:order", direction: "out" },
     ],
-    color: PALETTE[0],
+    color: PALETTE[2],
   },
   {
     id: "forge-order-form",
@@ -141,7 +141,7 @@ const GROUP_0: readonly CatalogEntry[] = [
       { id: "submit", kind: "event:submit", direction: "in" },
       { id: "ui", kind: "struct:ui", direction: "out" },
     ],
-    color: PALETTE[0],
+    color: PALETTE[3],
   },
   {
     id: "forge-user",
@@ -157,7 +157,7 @@ const GROUP_0: readonly CatalogEntry[] = [
     license: "Apache-2.0",
     source: "https://github.com/MichaelS1011/Ephemora-Skyline",
     ports: [{ id: "user", kind: "data:user", direction: "out" }],
-    color: PALETTE[0],
+    color: PALETTE[4],
   },
   {
     id: "forge-storage",
@@ -173,7 +173,7 @@ const GROUP_0: readonly CatalogEntry[] = [
     license: "Apache-2.0",
     source: "https://github.com/MichaelS1011/Ephemora-Skyline",
     ports: [{ id: "store", kind: "state:store", direction: "out" }],
-    color: PALETTE[0],
+    color: PALETTE[6],
   },
   {
     id: "forge-api",
@@ -192,7 +192,7 @@ const GROUP_0: readonly CatalogEntry[] = [
       { id: "products", kind: "data:product", direction: "out" },
       { id: "ui", kind: "struct:ui", direction: "out" },
     ],
-    color: PALETTE[0],
+    color: PALETTE[8],
   },
   {
     id: "forge-chart",
@@ -211,7 +211,7 @@ const GROUP_0: readonly CatalogEntry[] = [
       { id: "order", kind: "data:order", direction: "in" },
       { id: "ui", kind: "struct:ui", direction: "out" },
     ],
-    color: PALETTE[0],
+    color: PALETTE[9],
   },
 ] as const;
 GROUPS.push(GROUP_0);

@@ -59,8 +59,8 @@ export function ForgeTestView({
           <div className="forge-test-blocked" role="alert">
             <strong>{forgeText(lang, "test.blockedTitle")}</strong>
             <ul>
-              {missing.map((message) => (
-                <li key={message}>{message}</li>
+              {missing.map((message, index) => (
+                <li key={`${index}-${message}`}>{message}</li>
               ))}
             </ul>
             <button type="button" onClick={onConnect}>

@@ -2,9 +2,10 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { describe, expect, it, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { act } from "react";
 import { ForgeRuntime } from "../src/forge/runtime";
+import runtimeCss from "../src/forge/runtime.css?raw";
 import { generateProject } from "../src/forge/codegen";
 import { useForgeStore } from "../src/forge/store";
 import { parseForgeGraph, parseForgeProject } from "../src/forge/validate";
@@ -53,6 +54,45 @@ function splitGraph() {
     expect(forge.link({ from, fromPort, to, toPort })).toBeNull();
   }
   return useForgeStore.getState().graph;
+}
+
+function chartGraph() {
+  const forge = useForgeStore.getState();
+  forge.reset();
+  forge.place([0, 0], "forge-gallery");
+  forge.place([2, 0], "forge-cart");
+  forge.place([4, 0], "forge-user");
+  forge.place([6, 0], "forge-order-form");
+  forge.place([8, 0], "forge-chart");
+  forge.place([10, 0], "forge-storage");
+  forge.link({ from: "block-1", fromPort: "products", to: "block-2", toPort: "products" });
+  forge.link({ from: "block-2", fromPort: "order", to: "block-4", toPort: "order" });
+  forge.link({ from: "block-3", fromPort: "user", to: "block-4", toPort: "user" });
+  return useForgeStore.getState().graph;
+}
+
+function twoUnconnectedCarts() {
+  const forge = useForgeStore.getState();
+  forge.reset();
+  forge.place([0, 0], "forge-cart");
+  forge.place([2, 0], "forge-cart");
+  return useForgeStore.getState().graph;
+}
+
+/** Content of the top-level `{...}` block that follows `header` in a stylesheet. */
+function blockBody(source: string, header: string): string {
+  const start = source.indexOf(header);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const open = source.indexOf("{", start);
+  let depth = 0;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    if (source[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open + 1, index);
+    }
+  }
+  throw new Error(`Unbalanced braces after ${header}`);
 }
 
 const button = (label: string) =>
@@ -184,6 +224,65 @@ describe("FORGE runtime and export", () => {
     expect(text(carts[1]!.querySelector("[data-testid='forge-cart-total']"))).toBe("0 CHF");
     expect(text(byTestId("forge-last-order-user"))).toContain("Ada");
     expect(text(byTestId("forge-order-count"))).toContain("2");
+  });
+
+  it("caps the order chart at twelve bars with the newest on the right", () => {
+    mount(<ForgeRuntime graph={chartGraph()} lang="de" />);
+    const add = button("Hinzufügen")!;
+    for (let index = 0; index < 20; index += 1) {
+      click(add);
+      fill(q<HTMLInputElement>('input[placeholder="Bestellung"]')!, `order-${index}`);
+      click(button("Bestellung senden") as HTMLButtonElement);
+    }
+    expect(text(byTestId("forge-order-count"))).toContain("20");
+
+    const bars = qa(".forge-runtime-bar");
+    expect(bars.length).toBe(12);
+    const heights = bars.map((bar) => Number.parseFloat((bar as HTMLElement).style.height));
+    expect(heights[0]).toBeLessThan(heights[heights.length - 1]!);
+    expect(heights[heights.length - 1]).toBeLessThanOrEqual(72);
+    expect(q(".forge-runtime-bars")!.getAttribute("aria-label")).toContain("12");
+  });
+
+  it("renders two unconnected carts without duplicate React keys", () => {
+    const errors: string[] = [];
+    const errorSpy = vi.spyOn(console, "error").mockImplementation((line: unknown) => {
+      errors.push(String(line));
+    });
+    try {
+      mount(<ForgeRuntime graph={twoUnconnectedCarts()} lang="de" />);
+      const blocked = qa("[role='alert'] li");
+      expect(blocked.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(blocked.map((item) => item.textContent)).size).toBeLessThan(blocked.length);
+    } finally {
+      errorSpy.mockRestore();
+    }
+    expect(errors.join("\n")).not.toContain("same key");
+  });
+
+  it("does not claim a fixed viewport width in the browser bar", () => {
+    mount(<ForgeRuntime graph={sampleGraph()} lang="de" />);
+    const bar = q(".forge-runtime-browser-bar")!;
+    expect(text(bar)).not.toContain("1280");
+    expect(text(bar)).not.toContain("390");
+    click(button("Mobile"));
+    expect(text(bar)).not.toContain("390");
+  });
+
+  it("keys the frame-internal mobile rules off the frame width via container queries", () => {
+    const compact = runtimeCss.replace(/\s/g, "");
+    expect(compact).toContain("container-name:forge-frame");
+    expect(compact).toContain("container-type:inline-size");
+
+    const frameBlock = blockBody(runtimeCss, "@container forge-frame (max-width: 680px)");
+    expect(frameBlock).toContain(".forge-runtime-nav");
+    expect(frameBlock).toContain(".forge-runtime-app.is-app");
+    expect(frameBlock).toContain(".forge-runtime-hero");
+    expect(frameBlock).not.toContain(".forge-runtime-grid");
+
+    const windowBlock = blockBody(runtimeCss, "@media (max-width: 680px)");
+    expect(windowBlock).toContain(".forge-runtime-grid");
+    expect(windowBlock).not.toContain(".forge-runtime-nav");
   });
 
   it("turns the website template into a responsive page with a working call-to-action", () => {
