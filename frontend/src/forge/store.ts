@@ -50,6 +50,7 @@ type ForgeState = {
   place: (cell: ForgeCell, catalogId?: string) => boolean;
   remove: (cell: ForgeCell) => boolean;
   removeNode: (nodeId: string) => void;
+  updateNode: (nodeId: string, patch: { label?: string; color?: string }) => void;
   link: (edge: ForgeEdge) => Issue | null;
   unlink: (edge: ForgeEdge) => void;
   undo: () => void;
@@ -234,6 +235,23 @@ export const useForgeStore = create<ForgeState>((set, get) => {
         },
         { selectedNodeId: null, notice: { kind: "info", key: "notice.removed" } },
       );
+    },
+    updateNode: (nodeId, patch) => {
+      const current = get().graph.nodes.find((node) => node.id === nodeId);
+      if (!current) return;
+      const label =
+        patch.label !== undefined && patch.label.trim() ? patch.label.slice(0, 80) : current.label;
+      const color =
+        patch.color !== undefined && /^#[0-9a-fA-F]{6}$/.test(patch.color)
+          ? patch.color
+          : current.color;
+      if (label === current.label && color === current.color) return;
+      commit({
+        ...get().graph,
+        nodes: get().graph.nodes.map((node) =>
+          node.id === nodeId ? { ...node, label, color } : node,
+        ),
+      });
     },
     link: (edge) => {
       const result = connect(get().graph, edge);

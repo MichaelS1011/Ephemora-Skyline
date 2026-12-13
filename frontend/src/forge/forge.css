@@ -1315,6 +1315,34 @@
   outline-offset: 3px;
 }
 
+.forge-inspector-edit {
+  display: grid;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--forge-line);
+}
+.forge-inspector-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.forge-inspector-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--forge-line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.forge-inspector-swatch[aria-pressed='true'] {
+  outline: 2px solid #f2efe8;
+  outline-offset: 2px;
+}
+.forge-inspector-swatch:focus-visible {
+  outline: 2px solid #7dcfff;
+  outline-offset: 2px;
+}
+
 .forge-inspector-facts {
   display: grid;
   gap: 9px;
