@@ -49,23 +49,22 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const TARGET_RAY_DIRECTION = new THREE.Vector3();
 
 function Controls({
-  locked,
-  target,
+  targetRef,
   onLockChange,
   view,
   playerPosition,
   look,
+  toggleView,
 }: {
-  locked: boolean;
-  target: BuildTarget | null;
+  targetRef: RefObject<BuildTarget | null>;
   onLockChange: (locked: boolean) => void;
   view: PlayerView;
   playerPosition: RefObject<THREE.Vector3>;
   look: RefObject<PlayerLook>;
+  toggleView: () => void;
 }) {
   const { camera, gl } = useThree();
   const graph = useForgeStore((state) => state.graph);
-  const phase = useForgeStore((state) => state.phase);
   const keys = useRef<Set<string>>(new Set());
   const previousView = useRef(view);
   const forward = useRef(new THREE.Vector3()).current;
@@ -87,13 +86,15 @@ function Controls({
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       if (isTypingOrInteractive(event.target)) return;
-      if (event.code === "Enter" && phase === "build" && target && !target.occupied) {
+      const state = useForgeStore.getState();
+      const target = targetRef.current;
+      if (event.code === "Enter" && state.phase === "build" && target && !target.occupied) {
         event.preventDefault();
-        useForgeStore.getState().place(target.cell);
+        state.place(target.cell);
       }
       if (event.code === "Delete" && target?.blockId) {
         event.preventDefault();
-        useForgeStore.getState().removeNode(target.blockId);
+        state.removeNode(target.blockId);
       }
       if (document.pointerLockElement !== gl.domElement) return;
       keys.current.add(event.code);
@@ -108,29 +109,34 @@ function Controls({
       onLockChange(document.pointerLockElement === gl.domElement);
     };
     const click = (event: MouseEvent) => {
+      const target = targetRef.current;
       if (!target) return;
       const store = useForgeStore.getState();
       if (event.button === 2 && target.blockId) {
         store.removeNode(target.blockId);
       } else if (event.button === 0) {
-        if (phase === "connect" && target.blockId) {
+        if (store.phase === "connect" && target.blockId) {
           store.selectNode(target.blockId);
-        } else if (phase === "build" && target.blockId) {
+        } else if (store.phase === "build" && target.blockId) {
           store.selectNode(target.blockId === store.selectedNodeId ? null : target.blockId);
           // A locked pointer hides every cursor, so the inspector would open
           // behind a canvas that still eats the clicks.
           document.exitPointerLock?.();
-        } else if (phase === "build" && !target.occupied) {
+        } else if (store.phase === "build" && !target.occupied) {
           store.place(target.cell);
         }
       }
     };
     const lock = () => {
       const state = useForgeStore.getState();
-      if (locked || state.inventoryOpen || state.previewOpen) return;
+      // The pointer capture is how the build walks and places: connect and test
+      // need a visible cursor for their panels, so only build may lock.
+      if (state.phase !== "build") return;
+      if (state.inventoryOpen || state.previewOpen) return;
       // An open inspector lives in the DOM beside the canvas: locking the pointer
       // here would swallow the clicks its buttons need.
-      if (state.phase === "build" && state.selectedNodeId !== null) return;
+      if (state.selectedNodeId !== null) return;
+      if (document.pointerLockElement === gl.domElement) return;
       try {
         const request = gl.domElement.requestPointerLock?.();
         void Promise.resolve(request).catch(() => onLockChange(false));
@@ -164,7 +170,33 @@ function Controls({
       gl.domElement.removeEventListener("wheel", wheel);
       gl.domElement.removeEventListener("contextmenu", context);
     };
-  }, [camera, gl, graph, locked, onLockChange, phase, target]);
+    // Live values (phase, target, lock state) are read from the store, the ref
+    // and the document at event time, so the listeners mount exactly once.
+  }, [gl, onLockChange]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.code !== "F5" ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isTextEntry(event.target)
+      )
+        return;
+      // F5 belongs to the world only while the canvas owns the keyboard or the
+      // pointer; everywhere else it stays the browser's reload key.
+      if (
+        document.activeElement !== gl.domElement &&
+        document.pointerLockElement !== gl.domElement
+      )
+        return;
+      event.preventDefault();
+      if (!event.repeat) toggleView();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [gl, toggleView]);
 
   useFrame((_, delta) => {
     if (document.pointerLockElement !== gl.domElement) {
@@ -417,6 +449,7 @@ export function VoxelWorld() {
   const lang = useStore((state) => state.prefs.lang);
   const [locked, setLocked] = useState(false);
   const [target, setTarget] = useState<BuildTarget | null>(null);
+  const targetRef = useRef<BuildTarget | null>(null);
   const [view, setView] = useState<PlayerView>("first");
   const playerPosition = useRef(new THREE.Vector3(0, PLAYER_EYE_HEIGHT, 5.5));
   const look = useRef<PlayerLook>({ yaw: 0, pitch: 0 });
@@ -424,23 +457,13 @@ export function VoxelWorld() {
     () => setView((current) => (current === "first" ? "third" : "first")),
     [],
   );
+  const handleTarget = useCallback((next: BuildTarget | null) => {
+    // The ref feeds the Controls listeners without re-mounting them on every
+    // hover step; the state only drives the readout rendering.
+    targetRef.current = next;
+    setTarget(next);
+  }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        event.code !== "F5" ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        isTextEntry(event.target)
-      )
-        return;
-      event.preventDefault();
-      if (!event.repeat) toggleView();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [toggleView]);
   const targetNode = target?.blockId
     ? graph.nodes.find((node) => node.id === target.blockId)
     : undefined;
@@ -481,15 +504,15 @@ export function VoxelWorld() {
         <VoxelTerrain />
         <Blocks graph={graph} />
         <MouseLook view={view} look={look} />
-        <TargetGhost onTarget={setTarget} />
+        <TargetGhost onTarget={handleTarget} />
         <PlayerAvatar view={view} playerPosition={playerPosition} look={look} />
         <Controls
-          locked={locked}
-          target={target}
+          targetRef={targetRef}
           onLockChange={setLocked}
           view={view}
           playerPosition={playerPosition}
           look={look}
+          toggleView={toggleView}
         />
       </Canvas>
       <ForgePreviewWindow />

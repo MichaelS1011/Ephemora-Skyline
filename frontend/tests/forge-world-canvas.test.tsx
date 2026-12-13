@@ -16,6 +16,8 @@ const camera = {
   rotation: { set: vi.fn() },
   lookAt: vi.fn(),
 };
+/** r3f hands out one stable camera/renderer per Canvas; so does this mock. */
+let fiber: { camera: typeof camera; gl: { domElement: typeof canvas } } | undefined;
 let frame: ((state: unknown, delta: number) => void) | undefined;
 let frames: ((state: unknown, delta: number) => void)[];
 
@@ -35,7 +37,7 @@ vi.mock("@react-three/fiber", () => ({
     frames.push(callback);
     frame = callback;
   },
-  useThree: () => ({ camera, gl: { domElement: canvas } }),
+  useThree: () => (fiber ??= { camera, gl: { domElement: canvas } }),
 }));
 
 beforeEach(() => {
@@ -94,6 +96,19 @@ describe("FORGE world scene boundary", () => {
     act(() => document.dispatchEvent(new Event("pointerlockchange")));
 
     expect(hud?.textContent).toContain("Maus aktiv");
+  });
+
+  it("does not capture the pointer while connecting", () => {
+    useForgeStore.getState().setPhase("connect");
+    const host = mount(<VoxelWorld />);
+
+    canvas.click();
+    expect(canvas.requestPointerLock).not.toHaveBeenCalled();
+    expect(host.querySelector(".forge-pointer-state")?.textContent).toContain("Klick platziert");
+
+    act(() => useForgeStore.getState().setPhase("build"));
+    canvas.click();
+    expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
   });
 
   it("keeps the initial downward camera pitch when arrow look starts", () => {
@@ -267,6 +282,24 @@ describe("FORGE world scene boundary", () => {
       ).toBeGreaterThanOrEqual(0);
     }
   });
+
+  it("keeps the world listeners mounted across graph, lock and language changes", () => {
+    const addSpy = vi.spyOn(canvas, "addEventListener");
+    const removeSpy = vi.spyOn(canvas, "removeEventListener");
+    mount(<VoxelWorld />);
+    const added = addSpy.mock.calls.length;
+    expect(added).toBeGreaterThan(0);
+
+    act(() => useForgeStore.getState().place([0, 4], "forge-text"));
+    Object.defineProperty(document, "pointerLockElement", { configurable: true, value: canvas });
+    act(() => document.dispatchEvent(new Event("pointerlockchange")));
+    act(() => useForgeStore.getState().setPhase("connect"));
+    act(() => useForgeStore.getState().setPhase("build"));
+    act(() => useStore.getState().setPref("lang", "en"));
+
+    expect(addSpy.mock.calls.length).toBe(added);
+    expect(removeSpy.mock.calls.length).toBe(0);
+  });
 });
 
 function viewToggle(host: HTMLElement): HTMLButtonElement {
@@ -306,6 +339,7 @@ describe("FORGE player avatar and camera view", () => {
 
   it("toggles First/Third Person with the visible bilingual button and F5", () => {
     const host = mount(<VoxelWorld />);
+    lockPointer();
     const button = viewToggle(host);
     const world = host.querySelector('[data-testid="forge-world"]');
     const avatar = host.querySelector('[name^="forge-player-avatar"]');
@@ -344,8 +378,37 @@ describe("FORGE player avatar and camera view", () => {
     expect(button.getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("leaves F5 to the browser until the canvas owns the focus or the pointer", () => {
+    const host = mount(<VoxelWorld />);
+    const world = host.querySelector('[data-testid="forge-world"]')!;
+
+    const reload = new KeyboardEvent("keydown", {
+      code: "F5",
+      key: "F5",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => window.dispatchEvent(reload));
+    expect(reload.defaultPrevented).toBe(false);
+    expect(world.getAttribute("data-view")).toBe("first");
+
+    world.append(canvas);
+    canvas.tabIndex = 0;
+    act(() => canvas.focus());
+    const owned = new KeyboardEvent("keydown", {
+      code: "F5",
+      key: "F5",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => window.dispatchEvent(owned));
+    expect(owned.defaultPrevented).toBe(true);
+    expect(world.getAttribute("data-view")).toBe("third");
+  });
+
   it("leaves F5 alone while editing text fields or a contenteditable element", () => {
     const host = mount(<VoxelWorld />);
+    lockPointer();
     const fields: HTMLElement[] = [
       document.createElement("input"),
       document.createElement("textarea"),

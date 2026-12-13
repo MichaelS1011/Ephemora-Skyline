@@ -199,4 +199,28 @@ describe("FORGE project store", () => {
     expect(useForgeStore.getState().graph).toEqual({ nodes: [], edges: [] });
     expect(useForgeStore.getState().project.templateId).toBe("new");
   });
+
+  it("leaves the preview window disarmed when the test phase starts", async () => {
+    const useForgeStore = await store();
+    useForgeStore.getState().loadTemplate("shop-demo");
+    useForgeStore.getState().setPreviewOpen(true);
+    expect(useForgeStore.getState().previewOpen).toBe(true);
+
+    useForgeStore.getState().setPhase("test");
+    expect(useForgeStore.getState().previewOpen).toBe(false);
+  });
+
+  it("clears the node selection when a removal commits", async () => {
+    const useForgeStore = await store();
+    const forge = useForgeStore.getState();
+    forge.startBlank();
+    forge.place([0, 0], "forge-gallery");
+    forge.place([2, 0], "forge-cart");
+    forge.setPhase("connect");
+    forge.selectNode("block-2");
+    expect(useForgeStore.getState().selectedNodeId).toBe("block-2");
+
+    expect(forge.remove([2, 0])).toBe(true);
+    expect(useForgeStore.getState().selectedNodeId).toBeNull();
+  });
 });

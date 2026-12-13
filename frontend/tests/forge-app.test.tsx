@@ -226,6 +226,86 @@ describe("FORGE shell safety", () => {
     expect(useForgeStore.getState().graph.nodes).toHaveLength(4);
   });
 
+  it("declines blocks and links independently in the objective line", () => {
+    useForgeStore.getState().place([0, 0], "forge-gallery");
+    mount(<ForgeApp onExit={() => undefined} />);
+    expect(text(byTestId("forge-objective"))).toContain("1 Baustein · 0 Verbindungen");
+
+    act(() => useForgeStore.getState().place([2, 0], "forge-cart"));
+    act(() =>
+      useForgeStore.getState().link({
+        from: "block-1",
+        fromPort: "products",
+        to: "block-2",
+        toPort: "products",
+      }),
+    );
+    expect(text(byTestId("forge-objective"))).toContain("2 Bausteine · 1 Verbindung");
+
+    act(() => useStore.getState().setPref("lang", "en"));
+    expect(text(byTestId("forge-objective"))).toContain("2 blocks · 1 link");
+  });
+
+  it("returns from the test phase with a single Escape", () => {
+    localStorage.setItem("ephemora-forge-guide-seen-v1", "1");
+    connectedGraph();
+    mount(<ForgeApp onExit={() => undefined} />);
+    click(byTestId("forge-play"));
+    expect(useForgeStore.getState().phase).toBe("test");
+    expect(useForgeStore.getState().previewOpen).toBe(false);
+
+    key("Escape");
+    expect(useForgeStore.getState().phase).toBe("build");
+  });
+
+  it("marks the guide seen when it is closed, not when it opens", () => {
+    useForgeStore.getState().startBlank();
+    mount(<ForgeApp onExit={() => undefined} />);
+    expect(q('[data-testid="forge-guide"]')).not.toBeNull();
+    expect(localStorage.getItem("ephemora-forge-guide-seen-v1")).toBeNull();
+
+    key("Escape");
+    expect(q('[data-testid="forge-guide"]')).toBeNull();
+    expect(localStorage.getItem("ephemora-forge-guide-seen-v1")).toBe("1");
+  });
+
+  it("closes the guide and marks it seen when the first block is placed", () => {
+    useForgeStore.getState().startBlank();
+    mount(<ForgeApp onExit={() => undefined} />);
+    expect(q('[data-testid="forge-guide"]')).not.toBeNull();
+
+    act(() => useForgeStore.getState().place([0, 0], "forge-gallery"));
+    expect(q('[data-testid="forge-guide"]')).toBeNull();
+    expect(localStorage.getItem("ephemora-forge-guide-seen-v1")).toBe("1");
+  });
+
+  it("tells why KeyP cannot open the test", () => {
+    const forge = useForgeStore.getState();
+    forge.place([0, 0], "forge-gallery");
+    forge.place([2, 0], "forge-cart");
+    mount(<ForgeApp onExit={() => undefined} />);
+
+    key("KeyP");
+    expect(useForgeStore.getState().phase).toBe("build");
+    const notice = q(".forge-notice");
+    expect(notice).not.toBeNull();
+    expect(notice?.className).toContain("forge-notice-error");
+    expect(notice?.textContent).toContain("Testen ist noch nicht möglich");
+    expect(notice?.textContent).toContain("Warenkorb hat keine Produktquelle");
+  });
+
+  it("announces error notices assertively and info notices politely", () => {
+    useForgeStore.getState().place([0, 0], "forge-gallery");
+    mount(<ForgeApp onExit={() => undefined} />);
+
+    act(() => useForgeStore.getState().place([2, 0], "forge-cart"));
+    expect(q(".forge-notice")?.getAttribute("role")).toBe("status");
+
+    act(() => useForgeStore.getState().place([2, 0], "forge-gallery"));
+    expect(q(".forge-notice")?.className).toContain("forge-notice-error");
+    expect(q(".forge-notice")?.getAttribute("role")).toBe("alert");
+  });
+
   it("shows ten essential blocks first and keeps the full catalog behind one action", () => {
     useForgeStore.getState().startBlank("en");
     mount(<ForgeApp onExit={() => undefined} />);

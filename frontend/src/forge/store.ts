@@ -113,7 +113,9 @@ export const useForgeStore = create<ForgeState>((set, get) => {
     setPhase: (phase) =>
       set({
         phase,
-        previewOpen: phase === "test",
+        // The test view renders its own preview; arming the window here would
+        // only hand the first Escape to a surface nobody can see.
+        previewOpen: false,
         inventoryOpen: false,
         selectedNodeId: phase === "connect" ? get().selectedNodeId : null,
         notice: null,
@@ -219,7 +221,7 @@ export const useForgeStore = create<ForgeState>((set, get) => {
             (edge) => !removed.has(edge.from) && !removed.has(edge.to),
           ),
         },
-        { notice: { kind: "info", key: "notice.removed" } },
+        { selectedNodeId: null, notice: { kind: "info", key: "notice.removed" } },
       );
       return true;
     },
