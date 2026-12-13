@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ForgeGraph, ForgeNode } from "../src/forge/contracts";
 import { catalogById } from "../src/forge/catalog";
-import { checkConnection, connect, readiness } from "../src/forge/validate";
+import { checkConnection, connect, parseForgeGraph, readiness } from "../src/forge/validate";
 import { useForgeStore } from "../src/forge/store";
 
 const node = (id: string, catalogId: string): ForgeNode => ({
@@ -50,6 +50,26 @@ describe("FORGE port validation", () => {
   it("returns a German message a user can act on", () => {
     const issue = checkConnection(graph, edge("g", "ui", "c", "products"));
     expect(issue?.message.de).toContain("Anschluss braucht");
+  });
+
+  it("resolves imported edge endpoints exactly, not by id prefix", () => {
+    // parseForgeGraph indexes nodes in a Map now; similar ids must not blur.
+    const parsed = parseForgeGraph({
+      nodes: [
+        { id: "block-1", catalogId: "forge-gallery", cell: [0, 0], label: "g", color: "#7AA2F7" },
+        { id: "block-10", catalogId: "forge-cart", cell: [2, 0], label: "c", color: "#7AA2F7" },
+      ],
+      edges: [{ from: "block-1", fromPort: "products", to: "block-10", toPort: "products" }],
+    });
+    expect(parsed.edges).toHaveLength(1);
+    expect(() =>
+      parseForgeGraph({
+        nodes: [
+          { id: "block-1", catalogId: "forge-gallery", cell: [0, 0], label: "g", color: "#7AA2F7" },
+        ],
+        edges: [{ from: "block-1", fromPort: "products", to: "block-10", toPort: "products" }],
+      }),
+    ).toThrow("Unknown block");
   });
 
   it("reports missing required connections instead of pretending the graph runs", () => {

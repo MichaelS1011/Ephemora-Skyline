@@ -44,7 +44,11 @@ function markGuideSeen(): void {
 }
 
 type ExportStatus = {
-  key: "export.download" | "export.directory" | "export.failed";
+  key:
+    | "export.download"
+    | "export.directory"
+    | "export.cancelled"
+    | "export.failed";
   vars?: Record<string, string | number>;
 };
 
@@ -271,15 +275,13 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
     if (graph.nodes.length === 0 || missing.length > 0) return;
     try {
       const files = generateProject(graph, project, lang);
-      const result = await writeProject(
-        files.map((file) => ({ ...file })),
-        undefined,
-        lang,
-      );
+      const result = await writeProject(files.map((file) => ({ ...file })), lang);
       setExportStatus(
-        result.kind === "download"
-          ? { key: "export.download", vars: { count: result.fileCount } }
-          : { key: "export.directory", vars: { count: result.fileCount } },
+        result.kind === "cancelled"
+          ? { key: "export.cancelled" }
+          : result.kind === "download"
+            ? { key: "export.download", vars: { count: result.fileCount } }
+            : { key: "export.directory", vars: { count: result.fileCount } },
       );
     } catch {
       setExportStatus({ key: "export.failed" });

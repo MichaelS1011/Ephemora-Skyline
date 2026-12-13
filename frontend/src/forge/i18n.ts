@@ -304,6 +304,10 @@ const COPY = {
     en: "Export failed. Please try again.",
     de: "Export fehlgeschlagen. Bitte versuche es erneut.",
   },
+  "export.cancelled": {
+    en: "Export cancelled. Nothing was saved.",
+    de: "Export abgebrochen. Es wurde nichts gespeichert.",
+  },
   "export.folder": { en: "Selected folder", de: "Gewählter Ordner" },
   "export.readmeGenerated": {
     en: "Generated from an Ephemora Skyline BUILD graph.",
@@ -333,6 +337,10 @@ const COPY = {
   "export.noticeCatalog": {
     en: "The source catalog records the upstream component, version and license behind each block.",
     de: "Der Quellkatalog dokumentiert zu jedem Baustein die zugrunde liegende Komponente, Version und Lizenz.",
+  },
+  "export.noticeComponents": {
+    en: "Upstream components these blocks are modeled on:",
+    de: "Upstream-Komponenten, an denen diese Bausteine orientiert sind:",
   },
   "export.noticeThirdParty": {
     en: "This generated project does not bundle third-party component source.",
