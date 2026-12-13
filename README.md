@@ -93,7 +93,7 @@ The backend binds to `127.0.0.1`, and the fifteen routes that carry the origin g
 | `registry-1.docker.io` | Semgrep fallback       | image pull (`semgrep/semgrep:1.162.0`)    | no binary on `PATH`, Docker present                           |
 | `registry.npmjs.org`   | in-city `npm ci`       | what your project's tests install         | only after **Run test file**                                  |
 
-The entry screen renders this list from the same declaration the backend obeys. `SKYLINE_OFFLINE=1` switches off the update check, OSV, dependency checks, Semgrep (unless a local pack exists), pip-audit, the Docker pull and any `npm ci` — with it set, nothing above is reached. Limits: **10,000 files / 150 MB / 2 MB per file**, preview sample up to 2,000 files, `.gitignore` respected. Over this checkout, the browser reader's own decision counts **805** files the project calls source, and the scan's own single decision, `isScanCandidate`, then reads **769** of those; `backend/tests/claims-counts.test.ts` fails the moment this drifts.
+The entry screen renders this list from the same declaration the backend obeys. `SKYLINE_OFFLINE=1` switches off the update check, OSV, dependency checks, Semgrep (unless a local pack exists), pip-audit, the Docker pull and any `npm ci` — with it set, nothing above is reached. Limits: **10,000 files / 150 MB / 2 MB per file**, preview sample up to 2,000 files, `.gitignore` respected. Over this checkout, the browser reader's own decision counts **810** files the project calls source, and the scan's own single decision, `isScanCandidate`, then reads **774** of those; `backend/tests/claims-counts.test.ts` fails the moment this drifts.
 
 **Telemetry: none.** The only request for itself is the anonymous release check — no code, no path, no identity, once an hour, one click ends it. Maintainers read adoption through [GitHub traffic](https://docs.github.com/en/rest/metrics/traffic) (`GH_TOKEN=*** node scripts/clone-stats.mjs`); those endpoints need a token with write access to this repository and report 14 days. The UI font ships inside the app. More: [`docs/PRIVACY.md`](./docs/PRIVACY.md); vulnerabilities: [SECURITY.md](./SECURITY.md).
 
@@ -138,9 +138,9 @@ More in [CHANGELOG.md](./CHANGELOG.md).
 ```bash
 npm run lint                  # ESLint, zero warnings
 npm run type-check            # tsc --noEmit, both packages
-npm run test                  # Vitest — 374 test files: 272 frontend, 102 backend (2026-12-11)
+npm run test                  # Vitest — 378 test files: 276 frontend, 102 backend (2026-12-13)
 npm run build                 # production build, both packages
 node scripts/audit-gate.mjs   # dependency audit
 ```
 
-4,219 cases measured 2026-12-11 (3,143 frontend, 1,076 backend) — the same 374 files a clone carries. The audit gate fails on high/critical findings except those accepted in `scripts/audit-gate.mjs` with a dated re-check; the waiver list is empty. `npm audit` prints 0 findings (2026-12-04): three root `overrides` pin the advisory paths closed — `cross-spawn` 7.1.2, `minimatch` 11.0.10, `ws` 8.23.1, the versions `package-lock.json` holds. Self-scan: `npm run self-scan` ([policy](./docs/SELF_SCAN.md)). Gates and PR checklist: **[CONTRIBUTING.md](./CONTRIBUTING.md)**. Strings need English and German; 3D changes need a real-GPU screenshot.
+4,283 cases measured 2026-12-13 (3,206 frontend, 1,077 backend) — the same 378 files a clone carries. The audit gate fails on high/critical findings except those accepted in `scripts/audit-gate.mjs` with a dated re-check; the waiver list is empty. `npm audit` prints 0 findings (2026-12-04): three root `overrides` pin the advisory paths closed — `cross-spawn` 7.1.2, `minimatch` 11.0.10, `ws` 8.23.1, the versions `package-lock.json` holds. Self-scan: `npm run self-scan` ([policy](./docs/SELF_SCAN.md)). Gates and PR checklist: **[CONTRIBUTING.md](./CONTRIBUTING.md)**. Strings need English and German; 3D changes need a real-GPU screenshot.
