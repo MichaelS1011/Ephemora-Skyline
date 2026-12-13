@@ -321,13 +321,14 @@ describe("FORGE runtime and export", () => {
     const graph = sampleGraph();
     const files = generateProject(graph);
     const paths = files.map((file) => file.path);
-    expect(paths).toHaveLength(15);
+    expect(paths).toHaveLength(16);
     for (const path of [
       "package.json",
       "index.html",
       "vite.config.ts",
       "tsconfig.json",
       "src/main.tsx",
+      "src/vite-env.d.ts",
       "src/contracts.ts",
       "src/i18n.ts",
       "src/validate.ts",
