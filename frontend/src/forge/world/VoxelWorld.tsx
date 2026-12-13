@@ -45,6 +45,7 @@ function isTextEntry(target: EventTarget | null): boolean {
 }
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const TARGET_RAY_DIRECTION = new THREE.Vector3();
 
 function Controls({
   locked,
@@ -286,9 +287,8 @@ function TargetGhost({ onTarget }: { onTarget: (target: BuildTarget | null) => v
       }
       return;
     }
-    const direction = new THREE.Vector3();
-    camera.getWorldDirection(direction).normalize();
-    const hit = raycastGrid(graph, camera.position, direction);
+    camera.getWorldDirection(TARGET_RAY_DIRECTION).normalize();
+    const hit = raycastGrid(graph, camera.position, TARGET_RAY_DIRECTION);
     const target = hit ? targetFromHit(graph, hit) : null;
     mesh.current.visible = !!target && target.inBounds;
     if (target) {
@@ -321,10 +321,11 @@ function Blocks({ graph }: { graph: ForgeGraph }) {
   const selectNode = useForgeStore((state) => state.selectNode);
   const lang = useStore((state) => state.prefs.lang);
   const edgePositions = useMemo(() => {
+    const nodesById = new Map(graph.nodes.map((node) => [node.id, node] as const));
     const positions: number[] = [];
     for (const edge of graph.edges) {
-      const from = graph.nodes.find((node) => node.id === edge.from);
-      const to = graph.nodes.find((node) => node.id === edge.to);
+      const from = nodesById.get(edge.from);
+      const to = nodesById.get(edge.to);
       if (!from || !to) continue;
       positions.push(
         from.cell[0],

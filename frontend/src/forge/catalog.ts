@@ -3100,10 +3100,6 @@ GROUPS.push(GROUP_12);
 
 export const FORGE_CATALOG: readonly CatalogEntry[] = GROUPS.flat();
 
-export function catalogById(id: string): CatalogEntry | undefined {
-  return FORGE_CATALOG.find((entry) => entry.id === id);
-}
-
 /** The ten blocks on the first hotbar page — the runnable example app. */
 export const HOTBAR_IDS: readonly string[] = [
   "forge-gallery",
@@ -3117,3 +3113,13 @@ export const HOTBAR_IDS: readonly string[] = [
   "forge-chart",
   "forge-api",
 ];
+
+// Map index for the hot lookup paths (runtime render, store.place, validate);
+// kept behind FORGE_CATALOG/HOTBAR_IDS so data edits above stay conflict-free.
+const CATALOG_BY_ID = new Map<string, CatalogEntry>(
+  FORGE_CATALOG.map((entry) => [entry.id, entry] as const),
+);
+
+export function catalogById(id: string): CatalogEntry | undefined {
+  return CATALOG_BY_ID.get(id);
+}

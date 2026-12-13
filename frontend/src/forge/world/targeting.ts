@@ -163,12 +163,21 @@ export function targetFromHit(graph: ForgeGraph, hit: SurfaceHit): BuildTarget {
 export function collides(graph: ForgeGraph, position: Vec3, radius = PLAYER_RADIUS): boolean {
   const feet = position.y - PLAYER_EYE_HEIGHT;
   const head = position.y + PLAYER_HEIGHT - PLAYER_EYE_HEIGHT;
-  return graph.nodes.some((node) => {
+  const insideGraph = graph.nodes.some((node) => {
     const base = (node.cell[2] ?? 0) * LEVEL_STEP;
     if (head <= base || feet >= base + BLOCK_HEIGHT) return false;
     return (
       Math.abs(position.x - node.cell[0]) < BLOCK_SIZE / 2 + radius &&
       Math.abs(position.z - node.cell[1]) < BLOCK_SIZE / 2 + radius
+    );
+  });
+  if (insideGraph) return true;
+  // Terrain is solid like blocks: trunks, rocks and hills stop the walk.
+  return TERRAIN_COLLIDERS.some((box) => {
+    if (head <= box.minY || feet >= box.maxY) return false;
+    return (
+      Math.abs(position.x - (box.minX + box.maxX) / 2) < (box.maxX - box.minX) / 2 + radius &&
+      Math.abs(position.z - (box.minZ + box.maxZ) / 2) < (box.maxZ - box.minZ) / 2 + radius
     );
   });
 }
@@ -184,23 +193,45 @@ export function sweepVertical(
   let limited = target;
   const headOffset = PLAYER_HEIGHT - PLAYER_EYE_HEIGHT;
 
-  for (const node of graph.nodes) {
+  // Terrain tops out (and ceilings) exactly like block faces, so hills are
+  // climbable the same way stacked blocks are.
+  const limitAt = (
+    centerX: number,
+    centerZ: number,
+    halfX: number,
+    halfZ: number,
+    minY: number,
+    maxY: number,
+  ) => {
     if (
-      Math.abs(position.x - node.cell[0]) >= BLOCK_SIZE / 2 + radius ||
-      Math.abs(position.z - node.cell[1]) >= BLOCK_SIZE / 2 + radius
+      Math.abs(position.x - centerX) >= halfX + radius ||
+      Math.abs(position.z - centerZ) >= halfZ + radius
     )
-      continue;
-    const base = (node.cell[2] ?? 0) * LEVEL_STEP;
-    const top = base + BLOCK_HEIGHT;
-    if (delta > 0 && position.y + headOffset <= base && target + headOffset > base) {
-      limited = Math.min(limited, base - headOffset);
+      return;
+    if (delta > 0 && position.y + headOffset <= minY && target + headOffset > minY) {
+      limited = Math.min(limited, minY - headOffset);
     } else if (
       delta < 0 &&
-      position.y - PLAYER_EYE_HEIGHT >= top &&
-      target - PLAYER_EYE_HEIGHT < top
+      position.y - PLAYER_EYE_HEIGHT >= maxY &&
+      target - PLAYER_EYE_HEIGHT < maxY
     ) {
-      limited = Math.max(limited, top + PLAYER_EYE_HEIGHT);
+      limited = Math.max(limited, maxY + PLAYER_EYE_HEIGHT);
     }
+  };
+
+  for (const node of graph.nodes) {
+    const base = (node.cell[2] ?? 0) * LEVEL_STEP;
+    limitAt(node.cell[0], node.cell[1], BLOCK_SIZE / 2, BLOCK_SIZE / 2, base, base + BLOCK_HEIGHT);
+  }
+  for (const box of TERRAIN_COLLIDERS) {
+    limitAt(
+      (box.minX + box.maxX) / 2,
+      (box.minZ + box.maxZ) / 2,
+      (box.maxX - box.minX) / 2,
+      (box.maxZ - box.minZ) / 2,
+      box.minY,
+      box.maxY,
+    );
   }
   return limited;
 }

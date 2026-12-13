@@ -10,6 +10,17 @@ type PlayerAvatarProps = {
   look: RefObject<PlayerLook>;
 };
 
+// Cached once per module: the frame loop must not re-query matchMedia. The
+// change listener keeps the flag current for the lifetime of the page.
+const reducedMotionQuery =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : undefined;
+let prefersReducedMotion = reducedMotionQuery?.matches ?? false;
+reducedMotionQuery?.addEventListener("change", (event) => {
+  prefersReducedMotion = event.matches;
+});
+
 /** Seven plain boxes: readable at a glance, with no downloaded or external model. */
 export function PlayerAvatar({ view, playerPosition, look }: PlayerAvatarProps) {
   const body = useRef<THREE.Group>(null);
@@ -44,8 +55,7 @@ export function PlayerAvatar({ view, playerPosition, look }: PlayerAvatarProps) 
       player.x - previousPosition.current.x,
       player.z - previousPosition.current.z,
     );
-    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    if (reducedMotion) {
+    if (prefersReducedMotion) {
       strideBlend.current = 0;
     } else {
       if (travelled > 0.0001) phase.current = (phase.current + travelled * 6) % (Math.PI * 2);
