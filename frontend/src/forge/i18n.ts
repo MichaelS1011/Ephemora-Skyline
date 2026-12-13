@@ -408,6 +408,8 @@ const COPY = {
     de: "runtime.tsx enthält für diesen Renderer keinen Fall mehr.",
   },
   "inspector.remove": { en: "Delete block", de: "Baustein löschen" },
+  "inspector.rename": { en: "Block name", de: "Bausteinname" },
+  "inspector.colorHint": { en: "Color", de: "Farbe" },
 
   "preview.kicker": { en: "LIVE PREVIEW", de: "LIVE-VORSCHAU" },
   "preview.toggle": { en: "Preview", de: "Vorschau" },

@@ -394,7 +394,7 @@ function Blocks({ graph }: { graph: ForgeGraph }) {
               style={{ pointerEvents: "none" }}
             >
               <span className="forge-block-label">
-                {catalogById(node.catalogId)?.name[lang] ?? nodeLabel(node, lang)}
+                {nodeLabel(node, lang, catalogById(node.catalogId)?.name)}
               </span>
             </Html>
           </mesh>
