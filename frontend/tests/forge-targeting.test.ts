@@ -11,10 +11,13 @@ import {
   GRID_STEP,
   LEVEL_STEP,
   PLAYER_EYE_HEIGHT,
+  PLAYER_HEIGHT,
+  PLAYER_RADIUS,
   collides,
   raycastGrid,
   sweepVertical,
   targetFromHit,
+  type Vec3,
 } from "../src/forge/world/targeting";
 
 const graph: ForgeGraph = {
@@ -186,5 +189,135 @@ describe("FORGE Third Person occlusion", () => {
     );
 
     expect(insideTerrain).toBe(false);
+  });
+});
+
+type TerrainBox = {
+  kind: string;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+};
+
+const terrainBoxes: TerrainBox[] = DEFAULT_TERRAIN_LAYOUT.batches.flatMap((batch) =>
+  batch.kind === "water" || batch.kind === "cloud"
+    ? []
+    : batch.blocks.map((block) => ({
+        kind: batch.kind,
+        minX: block.x - block.sx / 2,
+        maxX: block.x + block.sx / 2,
+        minY: block.y - block.sy / 2,
+        maxY: block.y + block.sy / 2,
+        minZ: block.z - block.sz / 2,
+        maxZ: block.z + block.sz / 2,
+      })),
+);
+
+/** Independent terrain-overlap check derived straight from the batch data. */
+const terrainOverlap = (x: number, y: number, z: number): boolean =>
+  terrainBoxes.some((box) => {
+    const feet = y - PLAYER_EYE_HEIGHT;
+    const head = y + PLAYER_HEIGHT - PLAYER_EYE_HEIGHT;
+    return (
+      head > box.minY &&
+      feet < box.maxY &&
+      Math.abs(x - (box.minX + box.maxX) / 2) < (box.maxX - box.minX) / 2 + PLAYER_RADIUS &&
+      Math.abs(z - (box.minZ + box.maxZ) / 2) < (box.maxZ - box.minZ) / 2 + PLAYER_RADIUS
+    );
+  });
+
+const emptyGraph: ForgeGraph = { nodes: [], edges: [] };
+
+describe("FORGE terrain collision", () => {
+  it("stops the player at a tree trunk instead of walking through it", () => {
+    const trunk = terrainBoxes.find((box) => box.kind === "trunk");
+    expect(trunk).toBeDefined();
+    const inside = {
+      x: (trunk!.minX + trunk!.maxX) / 2,
+      y: trunk!.minY + PLAYER_EYE_HEIGHT,
+      z: (trunk!.minZ + trunk!.maxZ) / 2,
+    };
+    expect(collides(emptyGraph, inside)).toBe(true);
+
+    // Step out along +x: the first clear spot must pass, the last blocked one not.
+    let free: Vec3 | undefined;
+    let blocked: Vec3 = inside;
+    for (let x = inside.x + 0.25; x <= inside.x + 5 && !free; x += 0.25) {
+      if (!terrainOverlap(x, inside.y, inside.z)) free = { x, y: inside.y, z: inside.z };
+      else blocked = { x, y: inside.y, z: inside.z };
+    }
+    expect(free).toBeDefined();
+    expect(collides(emptyGraph, blocked)).toBe(true);
+    expect(collides(emptyGraph, free!)).toBe(false);
+  });
+
+  it("keeps the spawn point and the movement clamps clear of terrain", () => {
+    expect(collides(emptyGraph, { x: 0, y: PLAYER_EYE_HEIGHT, z: 5.5 })).toBe(false);
+    for (let t = -26; t <= 26; t += 2) {
+      for (const y of [PLAYER_EYE_HEIGHT, 8, 15.7]) {
+        for (const [x, z] of [
+          [t, 26],
+          [t, -26],
+          [26, t],
+          [-26, t],
+          [26, 26],
+          [26, -26],
+          [-26, 26],
+          [-26, -26],
+        ] as const) {
+          expect(collides(emptyGraph, { x, y, z })).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("descends onto a hill top as if it were a block", () => {
+    const hill = terrainBoxes.find(
+      (box) =>
+        box.maxY >= 2 &&
+        !terrainBoxes.some(
+          (other) =>
+            other !== box &&
+            other.minX < box.maxX &&
+            box.minX < other.maxX &&
+            other.minZ < box.maxZ &&
+            box.minZ < other.maxZ &&
+            other.minY >= box.maxY,
+        ),
+    );
+    expect(hill).toBeDefined();
+    const x = (hill!.minX + hill!.maxX) / 2;
+    const z = (hill!.minZ + hill!.maxZ) / 2;
+    const above = { x, y: hill!.maxY + PLAYER_EYE_HEIGHT + 2, z };
+    expect(terrainOverlap(x, above.y, z)).toBe(false);
+    expect(sweepVertical(emptyGraph, above, -5)).toBeCloseTo(hill!.maxY + PLAYER_EYE_HEIGHT, 5);
+  });
+
+  it("caps the rise beneath terrain like beneath a block ceiling", () => {
+    const headOffset = PLAYER_HEIGHT - PLAYER_EYE_HEIGHT;
+    const ceiling = terrainBoxes.find(
+      (box) =>
+        box.minY >= 4 &&
+        !terrainBoxes.some((other) => {
+          if (other === box) return false;
+          const columnOverlaps =
+            other.minX < box.maxX &&
+            box.minX < other.maxX &&
+            other.minZ < box.maxZ &&
+            box.minZ < other.maxZ;
+          if (!columnOverlaps) return false;
+          // anything reaching into the flight corridor below the ceiling blocks it
+          return other.maxY > box.minY - headOffset - 1.5 && other.minY < box.minY;
+        }),
+    );
+    expect(ceiling).toBeDefined();
+    const x = (ceiling!.minX + ceiling!.maxX) / 2;
+    const z = (ceiling!.minZ + ceiling!.maxZ) / 2;
+    const start = { x, y: ceiling!.minY - headOffset - 1, z };
+    expect(collides(emptyGraph, start)).toBe(false);
+    expect(sweepVertical(emptyGraph, start, 2)).toBeCloseTo(ceiling!.minY - headOffset, 5);
   });
 });
