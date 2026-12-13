@@ -83,6 +83,10 @@
   background: #0c1118;
   box-shadow: 0 22px 70px #0006;
   transition: width 180ms ease;
+  /* The "Mobile" toggle narrows this frame, not the window: container queries
+     below key the frame-internal layout off the frame's own inline size. */
+  container-name: forge-frame;
+  container-type: inline-size;
 }
 
 .forge-runtime-browser[data-device="mobile"] {
@@ -286,6 +290,7 @@
   align-items: end;
   gap: 5px;
   height: 72px;
+  overflow: hidden;
 }
 
 .forge-runtime-bar {
@@ -467,7 +472,11 @@
     grid-template-columns: 1fr;
     padding: 18px;
   }
+}
 
+/* Frame-internal rules: keyed off the test frame's width, not the window's,
+   so the "Mobile" toggle applies the same layout a real narrow window would. */
+@container forge-frame (max-width: 680px) {
   .forge-runtime-nav {
     padding: 16px 18px;
   }

@@ -2,6 +2,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { ForgeApp } from "../src/forge/ForgeApp";
+import { ForgeTestView } from "../src/forge/ui/ForgeTestView";
 import { writeProject } from "../src/forge/codegen";
 import type * as ForgeCodegen from "../src/forge/codegen";
 import { useForgeStore } from "../src/forge/store";
@@ -232,5 +233,31 @@ describe("FORGE shell safety", () => {
     expect(qa(".forge-inventory-item")).toHaveLength(10);
     click(q(".forge-inventory-modes button")!);
     expect(qa(".forge-inventory-item")).toHaveLength(FORGE_CATALOG.length);
+  });
+
+  it("keeps the test view's blocked list warning-free when two carts lack a product source", () => {
+    const errors: string[] = [];
+    const errorSpy = vi.spyOn(console, "error").mockImplementation((line: unknown) => {
+      errors.push(String(line));
+    });
+    try {
+      const forge = useForgeStore.getState();
+      forge.reset();
+      forge.place([0, 0], "forge-cart");
+      forge.place([2, 0], "forge-cart");
+      mount(
+        <ForgeTestView
+          onBack={() => undefined}
+          onConnect={() => undefined}
+          onExport={() => undefined}
+        />,
+      );
+      const blocked = qa(".forge-test-blocked li");
+      expect(blocked.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(blocked.map((item) => item.textContent)).size).toBeLessThan(blocked.length);
+    } finally {
+      errorSpy.mockRestore();
+    }
+    expect(errors.join("\n")).not.toContain("same key");
   });
 });

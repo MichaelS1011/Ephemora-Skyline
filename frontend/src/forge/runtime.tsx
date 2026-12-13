@@ -1,5 +1,5 @@
 /** The one real execution path for a FORGE graph. No eval or remote imports. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./runtime.css";
 import { catalogById } from "./catalog";
 import type { FORGE_CATALOG } from "./catalog";
@@ -15,12 +15,14 @@ import { forgeText, nodeLabel, portfolioMeta, templateNodeContent, type ForgeLan
 
 type Product = { id: string; name: string; price: number };
 
+// Demo-Daten nur für die lokale Test-Vorschau — hier docken später Datenquellen an.
 const PRODUCTS: readonly Product[] = [
   { id: "p1", name: "SENSOR", price: 19 },
   { id: "p2", name: "GATEWAY", price: 49 },
   { id: "p3", name: "RELAY", price: 29 },
 ];
 
+// Demo-Portfolio für Website-Projekte (dieselbe Andockstelle wie PRODUCTS).
 const PORTFOLIO: readonly { id: string; name: string }[] = [
   { id: "nordlicht", name: "Nordlicht" },
   { id: "kontur", name: "Kontur" },
@@ -34,6 +36,11 @@ type RuntimeBinding = {
 };
 
 const DEFAULT_USER = "Ada";
+
+/** The chart shows a rolling window: at most this many orders, newest right. */
+const MAX_ORDER_BARS = 12;
+/** Bar heights scale up to this ceiling (matches .forge-runtime-bars height). */
+const MAX_BAR_HEIGHT_PX = 72;
 
 export type ProjectCheck = { readonly id: string; readonly label: string; readonly pass: boolean };
 
@@ -105,6 +112,17 @@ export function ForgeRuntime({
   const [clicks, setClicks] = useState<Record<string, number>>({});
   const [users, setUsers] = useState<Record<string, string>>({});
   const [confirmations, setConfirmations] = useState<Record<string, number>>({});
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  const [frameWidth, setFrameWidth] = useState(0);
+  useEffect(() => {
+    if (!frame) return;
+    const measure = () => setFrameWidth(frame.getBoundingClientRect().width);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [frame]);
 
   const entries = useMemo(
     () =>
@@ -336,25 +354,30 @@ export function ForgeRuntime({
             </p>
           </section>
         );
-      case "chart":
+      case "chart": {
+        const recent = orders.slice(-MAX_ORDER_BARS);
+        const span = Math.max(recent.length - 1, 1);
         return (
           <section key={key} className="forge-runtime-card">
             <h4>{customLabel ?? label}</h4>
-            <div className="forge-runtime-bars" aria-label={t.orders}>
-              {orders.length === 0 ? (
+            <div className="forge-runtime-bars" aria-label={`${t.orders} · max ${MAX_ORDER_BARS}`}>
+              {recent.length === 0 ? (
                 <span className="forge-runtime-bar" style={{ height: 4 }} />
               ) : (
-                orders.map((order, index) => (
+                recent.map((order, index) => (
                   <span
                     key={`${order.at}-${index}`}
                     className="forge-runtime-bar"
-                    style={{ height: `${12 + index * 6}px` }}
+                    style={{
+                      height: `${Math.round(12 + (index / span) * (MAX_BAR_HEIGHT_PX - 12))}px`,
+                    }}
                   />
                 ))
               )}
             </div>
           </section>
         );
+      }
       case "dialog":
         return (
           <details key={key} className="forge-runtime-card">
@@ -456,12 +479,12 @@ export function ForgeRuntime({
       </div>
       {missing.length > 0 && (
         <ul className="forge-runtime-missing" role="alert" data-testid="forge-runtime-missing">
-          {missing.map((message) => (
-            <li key={message}>{message}</li>
+          {missing.map((message, index) => (
+            <li key={`${index}-${message}`}>{message}</li>
           ))}
         </ul>
       )}
-      <div className="forge-runtime-browser" data-device={device}>
+      <div className="forge-runtime-browser" data-device={device} ref={setFrame}>
         <div className="forge-runtime-browser-bar">
           <span className="forge-runtime-browser-dots" aria-hidden="true">
             <i />
@@ -469,7 +492,7 @@ export function ForgeRuntime({
             <i />
           </span>
           <span className="forge-runtime-browser-url">local · {project.name}</span>
-          <span>{device === "desktop" ? "1280" : "390"}</span>
+          <span>{frameWidth > 0 ? Math.round(frameWidth) : null}</span>
         </div>
         <div
           className={`forge-runtime-app ${project.kind === "website" ? "is-website" : "is-app"}`}
