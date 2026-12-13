@@ -41,6 +41,7 @@ type ForgeState = {
   renameProject: (name: string) => void;
   loadTemplate: (templateId: string, lang?: ForgeLang) => void;
   startBlank: (lang?: ForgeLang) => void;
+  importProject: (graph: ForgeGraph, project: ForgeProject) => void;
   select: (catalogId: string) => void;
   selectOffset: (offset: number) => void;
   selectNode: (nodeId: string | null) => void;
@@ -153,6 +154,16 @@ export const useForgeStore = create<ForgeState>((set, get) => {
         nextBlock: 1,
         past: [],
         future: [],
+      }),
+    importProject: (graph, project) =>
+      commit(graph, {
+        project,
+        phase: "build",
+        selectedNodeId: null,
+        inventoryOpen: false,
+        previewOpen: false,
+        notice: { kind: "info", key: "project.opened", vars: { name: project.name } },
+        nextBlock: nextBlockNumber(graph),
       }),
     select: (catalogId) => {
       if (!catalogById(catalogId)) return;

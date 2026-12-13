@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FORGE_CATALOG, HOTBAR_IDS, catalogById } from "./catalog";
 import { generateProject, writeProject } from "./codegen";
+import { downloadForgeProject, readForgeProject } from "./projectFile";
 import { useForgeStore, type ForgePhase } from "./store";
 import { readiness } from "./validate";
 import { VoxelWorld } from "./world/VoxelWorld";
@@ -76,6 +77,7 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const inventoryButtonRef = useRef<HTMLButtonElement>(null);
   const resetButtonRef = useRef<HTMLButtonElement>(null);
+  const projectFileRef = useRef<HTMLInputElement>(null);
   const exitButtonRef = useRef<HTMLButtonElement>(null);
   const resetCancelRef = useRef<HTMLButtonElement>(null);
   const resetConfirmRef = useRef<HTMLButtonElement>(null);
@@ -281,6 +283,39 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
       );
     } catch {
       setExportStatus({ key: "export.failed" });
+    }
+  };
+
+  const saveProject = () => {
+    try {
+      const fileName = downloadForgeProject(graph, project);
+      useForgeStore.setState({
+        notice: { kind: "info", key: "project.saved", vars: { name: fileName } },
+      });
+    } catch (error) {
+      useForgeStore.setState({
+        notice: {
+          kind: "error",
+          key: "project.saveFailed",
+          vars: { reason: error instanceof Error ? error.message : String(error) },
+        },
+      });
+    }
+  };
+
+  const openProjectFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const { graph: imported, project: importedProject } = await readForgeProject(file);
+      useForgeStore.getState().importProject(imported, importedProject);
+    } catch (error) {
+      useForgeStore.setState({
+        notice: {
+          kind: "error",
+          key: "project.openFailed",
+          vars: { reason: error instanceof Error ? error.message : String(error) },
+        },
+      });
     }
   };
 
@@ -602,6 +637,28 @@ export function ForgeApp({ onExit }: { onExit: () => void }) {
               )}
             </div>
             <div className="forge-inventory-foot">
+              <button type="button" onClick={saveProject} data-testid="forge-project-save">
+                {forgeText(lang, "project.save")}
+              </button>
+              <button
+                type="button"
+                onClick={() => projectFileRef.current?.click()}
+                data-testid="forge-project-open"
+              >
+                {forgeText(lang, "project.open")}
+              </button>
+              <input
+                ref={projectFileRef}
+                type="file"
+                accept=".forge.json,.json"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  void openProjectFile(file);
+                }}
+                data-testid="forge-project-input"
+              />
               <button
                 ref={resetButtonRef}
                 type="button"

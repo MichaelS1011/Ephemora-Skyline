@@ -339,6 +339,19 @@ const COPY = {
     de: "Dieses erzeugte Projekt enthält keinen Quellcode fremder Komponenten.",
   },
 
+  "project.save": { en: "Save project", de: "Projekt speichern" },
+  "project.open": { en: "Open project", de: "Projekt öffnen" },
+  "project.saved": { en: "Project saved as {name}.", de: "Projekt als {name} gespeichert." },
+  "project.saveFailed": {
+    en: "Saving failed: {reason}",
+    de: "Speichern fehlgeschlagen: {reason}",
+  },
+  "project.opened": { en: "Project “{name}” opened.", de: "Projekt „{name}“ geöffnet." },
+  "project.openFailed": {
+    en: "Opening failed: {reason}",
+    de: "Öffnen fehlgeschlagen: {reason}",
+  },
+
   "reset.title": { en: "Start a new project?", de: "Neues Projekt beginnen?" },
   "reset.body": {
     en: "All blocks and connections will be deleted. Back keeps your project; starting over needs confirmation.",
