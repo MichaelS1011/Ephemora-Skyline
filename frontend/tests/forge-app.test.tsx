@@ -209,6 +209,20 @@ describe("FORGE shell safety", () => {
     expect(text(byTestId("forge-export-status"))).toContain("15 Dateien");
   });
 
+  it("reports a cancelled export neutrally instead of as success or failure", async () => {
+    vi.mocked(writeProject).mockResolvedValue({ kind: "cancelled" } as never);
+    connectedGraph();
+    mount(<ForgeApp onExit={() => undefined} />);
+    click(byTestId("forge-phase-test"));
+    await act(async () => {
+      byTestId("forge-test-export").click();
+      await Promise.resolve();
+    });
+    expect(text(byTestId("forge-export-status"))).toContain("Export abgebrochen");
+    expect(text(byTestId("forge-export-status"))).not.toContain("ZIP lokal gespeichert");
+    expect(text(byTestId("forge-export-status"))).not.toContain("fehle");
+  });
+
   it("switches the whole shell between English and German without losing the graph", () => {
     connectedGraph();
     useStore.getState().setPref("lang", "en");

@@ -44,18 +44,30 @@ const M = {
   },
 } as const;
 
+/** Import limits. A graph far beyond anything buildable in the world is
+ * corrupt data, not a big city — refuse it instead of parsing for minutes. */
+const MAX_NODES = 2000;
+const MAX_EDGES = 5000;
+const MAX_LABEL = 120;
+const MAX_COLOR = 32;
+
 export function portOf(entryId: string, portId: string): Port | undefined {
   const entry = FORGE_CATALOG.find((candidate) => candidate.id === entryId);
   return entry ? catalogPort(entry, portId) : undefined;
 }
 
-export function checkConnection(graph: ForgeGraph, edge: ForgeEdge): Issue | null {
-  const from = graph.nodes.find((n) => n.id === edge.from);
-  const to = graph.nodes.find((n) => n.id === edge.to);
+/** The one connection judgement. Interactive checks and the bulk parse both
+ * go through here, so they can never disagree; callers resolve the nodes,
+ * ports and occupancy themselves (with an index when parsing in bulk). */
+function judge(
+  from: ForgeNode | undefined,
+  to: ForgeNode | undefined,
+  out: Port | undefined,
+  input: Port | undefined,
+  occupied: boolean,
+): Issue | null {
   if (!from || !to) return { code: "unknown-block", message: M.unknownBlock };
   if (from.id === to.id) return { code: "self", message: M.self };
-  const out = portOf(from.catalogId, edge.fromPort);
-  const input = portOf(to.catalogId, edge.toPort);
   if (!out || !input) return { code: "unknown-port", message: M.unknownPort };
   if (out.direction !== "out" || input.direction !== "in") {
     return { code: "direction", message: M.direction };
@@ -69,11 +81,22 @@ export function checkConnection(graph: ForgeGraph, edge: ForgeEdge): Issue | nul
       },
     };
   }
-  const occupied = graph.edges.some(
-    (existing) => existing.to === edge.to && existing.toPort === edge.toPort,
-  );
   if (occupied) return { code: "occupied-input", message: M.occupied };
   return null;
+}
+
+export function checkConnection(graph: ForgeGraph, edge: ForgeEdge): Issue | null {
+  const from = graph.nodes.find((n) => n.id === edge.from);
+  const to = graph.nodes.find((n) => n.id === edge.to);
+  return judge(
+    from,
+    to,
+    from && portOf(from.catalogId, edge.fromPort),
+    to && portOf(to.catalogId, edge.toPort),
+    graph.edges.some(
+      (existing) => existing.to === edge.to && existing.toPort === edge.toPort,
+    ),
+  );
 }
 
 /** Adds an edge only if the graph stays valid. Never mutates its argument. */
@@ -135,6 +158,16 @@ export function parseForgeGraph(value: unknown): ForgeGraph {
   if (!Array.isArray(raw.nodes) || !Array.isArray(raw.edges)) {
     throw new Error("Forge graph must contain node and edge arrays");
   }
+  if (raw.nodes.length > MAX_NODES) {
+    throw new Error(
+      `Forge graph has ${raw.nodes.length} nodes; at most ${MAX_NODES} are allowed`,
+    );
+  }
+  if (raw.edges.length > MAX_EDGES) {
+    throw new Error(
+      `Forge graph has ${raw.edges.length} edges; at most ${MAX_EDGES} are allowed`,
+    );
+  }
   const ids = new Set<string>();
   const nodes = raw.nodes.map((node, index): ForgeNode => {
     if (!node || typeof node !== "object") throw new Error(`Invalid Forge node ${index}`);
@@ -167,8 +200,8 @@ export function parseForgeGraph(value: unknown): ForgeGraph {
         candidate.cell.length === 3
           ? [candidate.cell[0] as number, candidate.cell[1] as number, candidate.cell[2] as number]
           : [candidate.cell[0] as number, candidate.cell[1] as number],
-      label: candidate.label,
-      color: candidate.color,
+      label: candidate.label.slice(0, MAX_LABEL),
+      color: candidate.color.slice(0, MAX_COLOR),
     };
   });
   const cells = new Set<string>();
@@ -177,6 +210,16 @@ export function parseForgeGraph(value: unknown): ForgeGraph {
     if (cells.has(key)) throw new Error(`Occupied Forge cell for node ${node.id}`);
     cells.add(key);
   }
+  // Bulk parse: index nodes and ports once instead of re-running .find for
+  // every edge, so validation stays linear in nodes + edges, not O(E × N).
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const portCache = new Map<string, Port | undefined>();
+  const cachedPort = (catalogId: string, portId: string): Port | undefined => {
+    const key = JSON.stringify([catalogId, portId]);
+    if (!portCache.has(key)) portCache.set(key, portOf(catalogId, portId));
+    return portCache.get(key);
+  };
+  const occupiedInputs = new Set<string>();
   const edges: ForgeEdge[] = [];
   raw.edges.forEach((edge, index) => {
     if (!edge || typeof edge !== "object") throw new Error(`Invalid Forge edge ${index}`);
@@ -195,9 +238,18 @@ export function parseForgeGraph(value: unknown): ForgeGraph {
       to: candidate.to,
       toPort: candidate.toPort,
     };
-    const issue = checkConnection({ nodes, edges }, parsed);
+    const from = nodeById.get(parsed.from);
+    const to = nodeById.get(parsed.to);
+    const issue = judge(
+      from,
+      to,
+      from && cachedPort(from.catalogId, parsed.fromPort),
+      to && cachedPort(to.catalogId, parsed.toPort),
+      occupiedInputs.has(JSON.stringify([parsed.to, parsed.toPort])),
+    );
     if (issue) throw new Error(`Invalid Forge edge ${index}: ${issue.message.en}`);
     edges.push(parsed);
+    occupiedInputs.add(JSON.stringify([parsed.to, parsed.toPort]));
   });
   return { nodes, edges };
 }

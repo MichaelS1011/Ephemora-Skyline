@@ -10,6 +10,7 @@ import validateSource from "./validate.ts?raw";
 import runtimeSource from "./runtime.tsx?raw";
 import runtimeCssSource from "./runtime.css?raw";
 import i18nSource from "./i18n.ts?raw";
+import { FORGE_CATALOG } from "./catalog";
 import { createZip } from "./zip";
 import { DEFAULT_PROJECT, type ForgeGraph, type ForgeProject } from "./contracts";
 import { forgeText, type ForgeLang } from "./i18n";
@@ -27,6 +28,19 @@ function escapeHtml(value: string): string {
     };
     return entities[character] ?? character;
   });
+}
+
+/** NOTICE enumerates the upstream components behind the catalog's blocks,
+ * deduplicated — read from FORGE_CATALOG at export time, never hand-copied. */
+function noticeCredits(lang: ForgeLang): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const entry of FORGE_CATALOG) {
+    const line = `- ${entry.name[lang]} ${entry.version} · ${entry.license} · ${entry.source}`;
+    if (!seen.has(line)) lines.push(line);
+    seen.add(line);
+  }
+  return lines.join("\n");
 }
 
 export function generateProject(
@@ -88,6 +102,10 @@ export function generateProject(
         2,
       )}\n`,
     },
+    {
+      path: "src/vite-env.d.ts",
+      content: `/// <reference types="vite/client" />\n`,
+    },
     { path: "src/catalog.ts", content: catalogSource },
     { path: "src/contracts.ts", content: contractsSource },
     { path: "src/validate.ts", content: validateSource },
@@ -106,22 +124,19 @@ export function generateProject(
     },
     {
       path: "NOTICE.md",
-      content: `# ${forgeText(lang, "export.noticeTitle")}\n\n${forgeText(lang, "export.noticeRuntime")}\n${forgeText(lang, "export.noticeCatalog")}\n${forgeText(lang, "export.noticeThirdParty")}\n`,
+      content: `# ${forgeText(lang, "export.noticeTitle")}\n\n${forgeText(lang, "export.noticeRuntime")}\n${forgeText(lang, "export.noticeCatalog")}\n\n${forgeText(lang, "export.noticeComponents")}\n\n${noticeCredits(lang)}\n\n${forgeText(lang, "export.noticeThirdParty")}\n`,
     },
   ];
 }
 
-export type ProjectWriteResult = {
-  kind: "directory" | "download";
-  fileCount: number;
-  fileName: string;
-};
+export type ProjectWriteResult =
+  | { kind: "directory" | "download"; fileCount: number; fileName: string }
+  | { kind: "cancelled" };
 
 /** File System Access API when available; otherwise one ZIP download with
  * original paths. Both paths are user-triggered, local and never use the network. */
 export async function writeProject(
   files: readonly ExportedFile[],
-  dir?: string,
   lang: ForgeLang = "en",
 ): Promise<ProjectWriteResult> {
   type DirectoryHandle = {
@@ -138,7 +153,7 @@ export async function writeProject(
   };
   const picker = (window as unknown as { showDirectoryPicker?: () => Promise<DirectoryHandle> })
     .showDirectoryPicker;
-  if (picker && !dir) {
+  if (picker) {
     try {
       const handle = await picker.call(window);
       for (const file of files) {
@@ -158,11 +173,16 @@ export async function writeProject(
         fileCount: files.length,
         fileName: forgeText(lang, "export.folder"),
       };
-    } catch {
-      // The picker can exist yet refuse: the reader cancels the folder dialog,
-      // or an embedding browser denies File System Access. The reader still
-      // expects their project — fall through to the one-ZIP download rather
-      // than reporting a failed export with nothing to show for the click.
+    } catch (error) {
+      if ((error as { name?: string } | null)?.name === "AbortError") {
+        // The reader dismissed the folder dialog: a cancellation, not a
+        // success in disguise and not a failure. Nothing was written and
+        // nothing should be — no surprise ZIP behind their back.
+        return { kind: "cancelled" };
+      }
+      // Any other refusal (an embedding browser that denies File System
+      // Access) still falls through to the one-ZIP download below: the
+      // reader asked for their project and gets it.
     }
   }
   const fileName = "ephemora-forge-app.zip";

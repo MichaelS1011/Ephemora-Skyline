@@ -150,6 +150,49 @@ describe("FORGE project store", () => {
     ]);
   });
 
+  it("caps imported graphs at the documented node and edge limits", () => {
+    expect(() =>
+      parseForgeGraph({
+        nodes: Array.from({ length: 2001 }, (_, index) => ({
+          id: `block-${index}`,
+          catalogId: "forge-text",
+          cell: [0, 0],
+          label: "Text",
+          color: "#ffffff",
+        })),
+        edges: [],
+      }),
+    ).toThrow("2001 nodes");
+    expect(() =>
+      parseForgeGraph({
+        nodes: [],
+        edges: Array.from({ length: 5001 }, (_, index) => ({
+          from: `block-${index}`,
+          fromPort: "text",
+          to: `block-${index + 1}`,
+          toPort: "text",
+        })),
+      }),
+    ).toThrow("5001 edges");
+  });
+
+  it("truncates oversized imported labels and colors instead of storing them", () => {
+    const graph = parseForgeGraph({
+      nodes: [
+        {
+          id: "block-1",
+          catalogId: "forge-text",
+          cell: [0, 0],
+          label: "x".repeat(500),
+          color: "#f".repeat(40),
+        },
+      ],
+      edges: [],
+    });
+    expect(graph.nodes[0]!.label).toHaveLength(120);
+    expect(graph.nodes[0]!.color).toHaveLength(32);
+  });
+
   it("undoes and redoes placement, links and cascading removal without mutating snapshots", async () => {
     const useForgeStore = await store();
     const forge = useForgeStore.getState();

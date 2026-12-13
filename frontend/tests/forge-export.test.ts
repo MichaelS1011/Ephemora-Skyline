@@ -83,9 +83,19 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("FORGE project language", () => {
   it.each([
-    ["en", "Generated from an Ephemora Skyline BUILD graph.", "Credits"],
-    ["de", "Aus einem Ephemora-Skyline-BUILD-Graphen erzeugt.", "Danksagungen"],
-  ] as const)("exports a consistent %s project", (lang, readme, notice) => {
+    [
+      "en",
+      "Generated from an Ephemora Skyline BUILD graph.",
+      "Credits",
+      "Upstream components",
+    ],
+    [
+      "de",
+      "Aus einem Ephemora-Skyline-BUILD-Graphen erzeugt.",
+      "Danksagungen",
+      "Upstream-Komponenten",
+    ],
+  ] as const)("exports a consistent %s project", (lang, readme, notice, components) => {
     const files = generateProject(
       { nodes: [], edges: [] },
       { kind: "blank", name: "Language probe", templateId: "new" },
@@ -96,7 +106,13 @@ describe("FORGE project language", () => {
     expect(content("index.html")).toContain(`<html lang="${lang}">`);
     expect(content("src/main.tsx")).toContain(`lang="${lang}"`);
     expect(content("README.md")).toContain(readme);
+    expect(content("src/vite-env.d.ts")).toContain('types="vite/client"');
     expect(content("NOTICE.md")).toContain(`# ${notice}`);
+    expect(content("NOTICE.md")).toContain(components);
+    // NOTICE enumerates the catalog, not a reference to it.
+    expect(content("NOTICE.md")).toContain(
+      "https://github.com/MichaelS1011/Ephemora-Skyline",
+    );
   });
 });
 
@@ -116,13 +132,34 @@ describe("FORGE project ZIP fallback", () => {
     expect(blobs[0]!.type).toBe("application/zip");
   });
 
-  it("falls back to the ZIP when the picker exists but refuses", async () => {
-    // A reader who cancels the folder dialog — or an embedding browser that
-    // denies File System Access — must still get their project, not a failed
-    // export (§ frontend/src/forge/codegen.ts).
-    vi.useFakeTimers();
+  it("reports a cancelled folder dialog as cancelled, with no surprise ZIP", async () => {
+    // A reader who dismisses the folder dialog cancelled the export: neither
+    // a success in disguise nor a failure — and nothing gets written
+    // (§ frontend/src/forge/codegen.ts).
     const picker = vi.fn(async () => {
       throw new DOMException("The user aborted a request.", "AbortError");
+    });
+    Object.defineProperty(window, "showDirectoryPicker", {
+      configurable: true,
+      value: picker,
+    });
+    try {
+      const result = await writeProject(files);
+      expect(picker).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ kind: "cancelled" });
+      expect(downloads).toEqual([]);
+      expect(blobs).toHaveLength(0);
+    } finally {
+      Reflect.deleteProperty(window, "showDirectoryPicker");
+    }
+  });
+
+  it("keeps the ZIP fallback when the picker fails for a real reason", async () => {
+    // An embedding browser that denies File System Access is a picker
+    // failure, not the reader cancelling — the project must still land.
+    vi.useFakeTimers();
+    const picker = vi.fn(async () => {
+      throw new TypeError("Illegal invocation");
     });
     Object.defineProperty(window, "showDirectoryPicker", {
       configurable: true,
