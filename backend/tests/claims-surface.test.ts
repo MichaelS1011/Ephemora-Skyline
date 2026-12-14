@@ -58,6 +58,7 @@ const GATE_WORDS: Record<string, string> = {
   types: "npm run type-check",
   tests: "npm run test",
   build: "npm run build",
+  pack: "npm run pack:check",
   audit: "node scripts/audit-gate.mjs",
 };
 
@@ -333,7 +334,7 @@ describe("the surface a stranger reads", () => {
     const runs = gateRuns();
     expect(runs).toEqual(Object.values(GATE_WORDS).sort());
     for (const command of runs) {
-      const npmRun = command.match(/^npm run ([\w-]+)$/);
+      const npmRun = command.match(/^npm run ([\w:-]+)$/);
       if (npmRun) {
         const script = npmRun[1]!;
         expect(
@@ -350,7 +351,7 @@ describe("the surface a stranger reads", () => {
       const text = read(rel);
       const fence = gateFence(text);
       expect(fence, `${rel} shows no fenced gate block`).toBeTruthy();
-      for (const command of [...fence.matchAll(/(?:npm run [\w-]+|node scripts\/[\w.-]+)/g)].map(
+      for (const command of [...fence.matchAll(/(?:npm run [\w:-]+|node scripts\/[\w.-]+)/g)].map(
         (m) => m[0],
       )) {
         expect(runs, `${rel} lists ${command} as a gate the workflow does not run`).toContain(
