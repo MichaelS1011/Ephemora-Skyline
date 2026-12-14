@@ -73,5 +73,5 @@ measured, and every host that may reach the network — each pinned by a test in
 in the README were shot from this repository's own build, and
 [`UI_REVIEW.md`](./UI_REVIEW.md) says how each frame was measured. To run the
 checks yourself: [CONTRIBUTING.md](../CONTRIBUTING.md)
-names the five gates; [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
+names the six gates; [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 runs them.

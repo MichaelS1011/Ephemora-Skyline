@@ -291,7 +291,7 @@ describe("the surface a stranger reads", () => {
         const words = badgeByLabel("gates")
           .value.split(/[·|]/)
           .map((word) => word.trim());
-        expect(words.length, "the gates badge does not name five checks").toBe(5);
+        expect(words.length, "the gates badge does not name six checks").toBe(6);
         for (const word of words) {
           const command = GATE_WORDS[word];
           expect(command, `the gates badge promises "${word}", which no gate is`).toBeTruthy();

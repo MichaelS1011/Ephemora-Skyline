@@ -10,7 +10,7 @@
 - [ ] Refactor / test
 - [ ] Accessibility
 
-## The five gates are green
+## The six gates are green
 
 Run these locally and confirm each exits 0 before requesting review (this is exactly what CI checks):
 
@@ -18,6 +18,7 @@ Run these locally and confirm each exits 0 before requesting review (this is exa
 - [ ] `npm run type-check`
 - [ ] `npm run test` (Vitest — the current suite counts and the day they were counted stand in the README)
 - [ ] `npm run build`
+- [ ] `npm run pack:check` (the packaged install boots)
 - [ ] `node scripts/audit-gate.mjs` (dependency audit)
 
 ## Notes for the reviewer
