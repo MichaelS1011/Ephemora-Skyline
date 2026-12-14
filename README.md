@@ -133,13 +133,14 @@ More in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Contributing
 
-**Apache License 2.0** — [LICENSE](./LICENSE), [NOTICE](./NOTICE); the name `Ephemora Skyline` is not granted (§6), no warranty (§7, §8). Conduct: [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md). `.github/workflows/ci.yml` runs five gates on every push to `main` and on every pull request:
+**Apache License 2.0** — [LICENSE](./LICENSE), [NOTICE](./NOTICE); the name `Ephemora Skyline` is not granted (§6), no warranty (§7, §8). Conduct: [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md). `.github/workflows/ci.yml` runs six gates on every push to `main` and on every pull request:
 
 ```bash
 npm run lint                  # ESLint, zero warnings
 npm run type-check            # tsc --noEmit, both packages
 npm run test                  # Vitest — 378 test files: 276 frontend, 102 backend (2026-12-13)
 npm run build                 # production build, both packages
+npm run pack:check            # packed package installs and boots — the documented install path
 node scripts/audit-gate.mjs   # dependency audit
 ```
 

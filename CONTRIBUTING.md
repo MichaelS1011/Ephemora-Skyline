@@ -37,7 +37,7 @@ You do not need the 3D city, a GPU screenshot or a scanner to make a first contr
 - **A document whose number no command reproduces.** README.md and docs/ are laid out in plain language: if a sentence's figure does not come out of the command it names, that is a defect like any other. Put the command you ran into the report. Two issue forms exist in `.github/ISSUE_TEMPLATE` — bug and feature; blank issues are switched off in `config.yml` on purpose.
 - **A test for behavior that already works.** `frontend/tests/` guards the interface, `backend/tests/` guards the scan, the routes and the public claims (including the document numbers themselves). Pick behavior that ships and stands unguarded, write the guard, change nothing else.
 
-Whichever you pick, the gates below are the ones your pull request has to pass — CI runs the same five, and the template lists them as a checklist.
+Whichever you pick, the gates below are the ones your pull request has to pass — CI runs the same six, and the template lists them as a checklist.
 
 ## The hosted demo
 
@@ -51,7 +51,7 @@ VITE_HOSTED_DEMO=1 npm run build --workspace frontend -- --base=/<repo-name>/
 
 The page reads `frontend/public/demo/city.json` instead of `GET /api/cities/default`, hides the folder picker and points the in-city entry at the release — a hosted page has no backend, so it must not offer a scan it cannot perform. `frontend/src/demo/hosted.ts` is the only module that reads the flag, `backend/tests/demo-city-baked.test.ts` keeps the bake equal to `getDemoResult()` + `mapResultToCityData()`, and `frontend/tests/hosted-demo.test.ts` pins the picker behind the flag. Change the demo dataset and regenerate the bake in the same commit; `.github/workflows/pages.yml` runs the `--check` before it deploys.
 
-## Before you open a PR — the five gates
+## Before you open a PR — the six gates
 
 These are exactly what CI enforces: the steps in `.github/workflows/ci.yml`, which triggers on pushes to `main` and on pull requests against it. Run them clean first:
 
@@ -60,9 +60,10 @@ npm run lint          # ESLint, zero warnings
 npm run type-check    # tsc --noEmit across both packages
 npm run test          # Vitest — 378 test files: 276 frontend, 102 backend (2026-12-13)
 npm run build         # production build, both packages
+npm run pack:check    # packed package installs and boots — the documented install path
 ```
 
-A fifth check runs in CI: `node scripts/audit-gate.mjs`. It fails on every high or critical advisory except those explicitly accepted in the script with a reason and a re-check date — an accepted finding stays visible instead of being hidden behind a lowered threshold. An exception has to keep earning its place: past its re-check date, or behind a date that is not a real UTC calendar day, it stops counting and the finding fails; an entry that no finding carries any more is printed as one. An `npm audit` call that comes back broken — the registry answer can fail once while a build is running next to it — is measured again, up to three attempts 2 s and 5 s apart, and still exits 1 when no complete report arrives; `AUDIT_GATE_RETRY_MS` sets the backoff.
+A sixth check runs in CI: `node scripts/audit-gate.mjs`. It fails on every high or critical advisory except those explicitly accepted in the script with a reason and a re-check date — an accepted finding stays visible instead of being hidden behind a lowered threshold. An exception has to keep earning its place: past its re-check date, or behind a date that is not a real UTC calendar day, it stops counting and the finding fails; an entry that no finding carries any more is printed as one. An `npm audit` call that comes back broken — the registry answer can fail once while a build is running next to it — is measured again, up to three attempts 2 s and 5 s apart, and still exits 1 when no complete report arrives; `AUDIT_GATE_RETRY_MS` sets the backoff.
 
 ## Commit & PR conventions
 

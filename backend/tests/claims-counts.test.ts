@@ -439,7 +439,7 @@ describe("the claims lane of 2026-10-14 (S1: no public number breaks)", () => {
       contrib,
       `CONTRIBUTING must quote package.json's engines range verbatim (${pkg.engines?.node})`,
     ).toContain(pkg.engines!.node!);
-    expect(contrib, "the gates heading lied about their number").toMatch(/five gates/);
-    expect(contrib).not.toMatch(/four gates/);
+    expect(contrib, "the gates heading lied about their number").toMatch(/six gates/);
+    expect(contrib).not.toMatch(/five gates/);
   });
 });
