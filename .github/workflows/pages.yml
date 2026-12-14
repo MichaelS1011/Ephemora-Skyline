@@ -84,7 +84,7 @@ jobs:
       # What must hold is that nothing reaches for it — the flag in
       # `src/demo/hosted.ts` decides that, and `hosted-demo.test.ts` pins it.
       - name: Upload the page
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist
           if-no-files-found: error
