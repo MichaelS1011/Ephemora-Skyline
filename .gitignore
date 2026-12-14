@@ -39,6 +39,10 @@ coverage/
 .nyc_output/
 *.lcov
 
+# Browser e2e smoke (Playwright, see playwright.config.ts)
+test-results/
+playwright-report/
+
 # Turbo
 .turbo/
 

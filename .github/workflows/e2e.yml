@@ -1,0 +1,85 @@
+name: E2E Smoke (browser)
+
+# The one check until now only a human performed: does the built page really
+# render its city in a real browser? This workflow builds the SAME page
+# `.github/workflows/pages.yml` publishes — `VITE_HOSTED_DEMO=1`, the baked
+# demo city, verified current against the backend's own two functions — then
+# serves `frontend/dist` with `vite preview` and runs the Playwright smoke
+# (`playwright.config.ts`, `e2e/smoke.spec.ts`) in headless Chromium under
+# software WebGL (ANGLE/SwiftShader — the flags and their reasons are
+# documented in the config). The run's screenshots are uploaded as an
+# artifact, so a person can look at what the smoke saw.
+#
+# This file is deliberately NOT `.github/workflows/ci.yml`: the unit gates and
+# their five-badge story live there and are pinned by
+# `backend/tests/claims-surface.test.ts`. The browser smoke is its own gate.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - "scripts/**"
+      - "e2e/**"
+      - "playwright.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "turbo.json"
+      - "tsconfig.base.json"
+      - ".github/workflows/e2e.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Browser smoke (Chromium, software WebGL)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the backend (the demo city is its own code)
+        run: npm run build --workspace backend
+
+      - name: The baked demo is current
+        run: node scripts/demo-city.mjs --check
+
+      # No --base here, unlike pages.yml: that flag exists for the Pages
+      # subpath (`/Ephemora-Skyline/`); the preview server serves this build
+      # at the root, and the hosted code reads the bake relative to BASE_URL.
+      # The one fact the page must carry — the hosted-demo flag — is the same.
+      - name: Build the hosted demo page
+        run: VITE_HOSTED_DEMO=1 npm run build --workspace frontend
+
+      - name: Install Playwright Chromium (with system deps)
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the browser smoke
+        run: npx playwright test
+
+      - name: Upload the run's screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-evidence
+          path: test-results/
+          if-no-files-found: error
+          retention-days: 7

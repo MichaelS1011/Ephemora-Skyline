@@ -93,7 +93,7 @@ The backend binds to `127.0.0.1`, and the fifteen routes that carry the origin g
 | `registry-1.docker.io` | Semgrep fallback       | image pull (`semgrep/semgrep:1.162.0`)    | no binary on `PATH`, Docker present                           |
 | `registry.npmjs.org`   | in-city `npm ci`       | what your project's tests install         | only after **Run test file**                                  |
 
-The entry screen renders this list from the same declaration the backend obeys. `SKYLINE_OFFLINE=1` switches off the update check, OSV, dependency checks, Semgrep (unless a local pack exists), pip-audit, the Docker pull and any `npm ci` — with it set, nothing above is reached. Limits: **10,000 files / 150 MB / 2 MB per file**, preview sample up to 2,000 files, `.gitignore` respected. Over this checkout, the browser reader's own decision counts **812** files the project calls source, and the scan's own single decision, `isScanCandidate`, then reads **775** of those; `backend/tests/claims-counts.test.ts` fails the moment this drifts.
+The entry screen renders this list from the same declaration the backend obeys. `SKYLINE_OFFLINE=1` switches off the update check, OSV, dependency checks, Semgrep (unless a local pack exists), pip-audit, the Docker pull and any `npm ci` — with it set, nothing above is reached. Limits: **10,000 files / 150 MB / 2 MB per file**, preview sample up to 2,000 files, `.gitignore` respected. Over this checkout, the browser reader's own decision counts **814** files the project calls source, and the scan's own single decision, `isScanCandidate`, then reads **777** of those; `backend/tests/claims-counts.test.ts` fails the moment this drifts.
 
 **Telemetry: none.** The only request for itself is the anonymous release check — no code, no path, no identity, once an hour, one click ends it. Maintainers read adoption through [GitHub traffic](https://docs.github.com/en/rest/metrics/traffic) (`GH_TOKEN=*** node scripts/clone-stats.mjs`); those endpoints need a token with write access to this repository and report 14 days. The UI font ships inside the app. More: [`docs/PRIVACY.md`](./docs/PRIVACY.md); vulnerabilities: [SECURITY.md](./SECURITY.md).
 
@@ -133,14 +133,13 @@ More in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Contributing
 
-**Apache License 2.0** — [LICENSE](./LICENSE), [NOTICE](./NOTICE); the name `Ephemora Skyline` is not granted (§6), no warranty (§7, §8). Conduct: [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md). `.github/workflows/ci.yml` runs six gates on every push to `main` and on every pull request:
+**Apache License 2.0** — [LICENSE](./LICENSE), [NOTICE](./NOTICE); the name `Ephemora Skyline` is not granted (§6), no warranty (§7, §8). Conduct: [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md). `.github/workflows/ci.yml` runs five gates on every push to `main` and on every pull request:
 
 ```bash
 npm run lint                  # ESLint, zero warnings
 npm run type-check            # tsc --noEmit, both packages
 npm run test                  # Vitest — 378 test files: 276 frontend, 102 backend (2026-12-13)
 npm run build                 # production build, both packages
-npm run pack:check            # packed package installs and boots — the documented install path
 node scripts/audit-gate.mjs   # dependency audit
 ```
 
