@@ -1,0 +1,65 @@
+name: Release Gates
+
+# Release preparation made visible in CI — not a release machine.
+#
+# This workflow runs the same checking gates `scripts/release-cut.mjs` runs
+# before a cut, and then the cut itself with `--dry`. It never cuts, tags,
+# commits or pushes a release: the read-only `permissions` below leave the job
+# no way to do either, and the actual cut stays the manual
+# `node scripts/release-cut.mjs` on a pushed main. A green run means the next
+# cut will pass its gates; a red one names the gate that would refuse.
+
+on:
+  workflow_dispatch:
+
+# Read-only on purpose: a dry run proves the gates, it must never be able to
+# write the repository it just proved.
+permissions:
+  contents: read
+
+jobs:
+  release-gates:
+    name: Release Gates (dry cut)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        # Same reason as in ci.yml: the runner has no semgrep binary, and the
+        # adapter's Docker fallback would measure the network, not the code.
+        env:
+          SEMGREP_DOCKER: "0"
+        run: npm run test
+
+      - name: Audit gate
+        run: node scripts/audit-gate.mjs
+
+      - name: Pack check
+        run: npm run pack:check
+
+      - name: Release cut (dry)
+        # `--dry` writes nothing, commits nothing, tags nothing — but it still
+        # enforces the cut's own content gates: clean tree, main only, HEAD
+        # pushed to origin/main, four manifests in sync with the lockfile, and
+        # a CHANGELOG Unreleased section holding at least one note. A red step
+        # here means a manual cut would refuse for the reason it prints.
+        run: node scripts/release-cut.mjs --dry
