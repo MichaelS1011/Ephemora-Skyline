@@ -285,7 +285,10 @@ export const ROWS: Row[] = [
       "Double-click a building — circle it to inspect (Enter does the same)",
       "Doppelklick auf ein Gebäude — umkreisen und inspizieren (Enter ebenso)",
     ),
-    owner: "App.tsx",
+    // The double-click handler lives in the building mesh itself; the store's
+    // focusBuilding (App-owned action) flies the orbit. Owner = the file that
+    // takes the event.
+    owner: "components/Building.tsx",
   },
   {
     id: "camOrbitExit",

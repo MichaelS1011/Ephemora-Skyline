@@ -230,6 +230,7 @@ const TURN_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 const isNavKey = (code: string): boolean => WALK_KEYS.has(code) || TURN_KEYS.has(code);
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
+const _panUp = new THREE.Vector3();
 const _move = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _look = new THREE.Vector3();
@@ -307,6 +308,51 @@ export function clampToCity(
   const floor = surfaceHeight(surface, x, z) + GROUND_Y;
   if (y < floor) y = floor;
   return { x, y, z };
+}
+
+// ── RMB pan (the FREE camera's right mouse button) ──────────────────────────
+/**
+ * The scale of one right-mouse-button pan pixel: world units per pixel at the
+ * camera's current reading height. Near the street a hand's width follows a
+ * hand's width; in the overview a city block does. Clamped at both ends so
+ * neither end crawls nor jumps. Pure — the tests hold the arithmetic, the rig
+ * only applies it.
+ */
+export const FREE_PAN_HEIGHT_FACTOR = 0.003;
+export const FREE_PAN_MIN_SCALE = 0.015;
+export const FREE_PAN_MAX_SCALE = 2;
+
+export function freePanScale(height: number): number {
+  if (!Number.isFinite(height)) return FREE_PAN_MIN_SCALE;
+  return Math.min(FREE_PAN_MAX_SCALE, Math.max(FREE_PAN_MIN_SCALE, height * FREE_PAN_HEIGHT_FACTOR));
+}
+
+export interface PanVec {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * The world offset of one pan gesture: pixels along the camera's own right and
+ * up axes, grab metaphor — the scene follows the hand (drag right moves the
+ * camera left, drag down moves it up). Pure; the rig adds the offset to the
+ * live position and lets `clampToCity` keep the pilot inside the world.
+ */
+export function freePanOffset(
+  dxPx: number,
+  dyPx: number,
+  height: number,
+  right: PanVec,
+  up: PanVec,
+): PanVec {
+  const alongRight = -dxPx * freePanScale(height);
+  const alongUp = dyPx * freePanScale(height);
+  return {
+    x: right.x * alongRight + up.x * alongUp,
+    y: right.y * alongRight + up.y * alongUp,
+    z: right.z * alongRight + up.z * alongUp,
+  };
 }
 
 /** The crane's eye line: 21° below the horizon — the angle at which a plot and
@@ -514,6 +560,9 @@ export function CameraRig() {
   // starts (never from stale state), so mode switches never jump.
   const look = useRef({ yaw: 0, pitch: 0 });
   const dragging = useRef(false);
+  // Right mouse button: pan, not look. Its own flag so a pressed RMB never
+  // rotates the camera and a pressed LMB never slides it.
+  const panning = useRef(false);
   const reducedMotionRef = useRef(
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -607,7 +656,17 @@ export function CameraRig() {
     controls.addEventListener("start", abortTween);
 
     const onPointerDown = (e: PointerEvent) => {
-      if (modeRef.current !== "free" || e.button !== 0) return;
+      if (modeRef.current !== "free") return;
+      if (e.button === 2) {
+        // The listed promise ("Right mouse button — pan"): the RMB slides the
+        // camera along its own right/up axes, it does not rotate and it does
+        // not open the browser menu.
+        panning.current = true;
+        lastPointer.current = { x: e.clientX, y: e.clientY };
+        abortTween(); // the user takes over
+        return;
+      }
+      if (e.button !== 0) return;
       dragging.current = true;
       lastPointer.current = { x: e.clientX, y: e.clientY };
       const { yaw, pitch } = deriveLookAngles(camera.quaternion);
@@ -615,7 +674,31 @@ export function CameraRig() {
       abortTween(); // the user takes over
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (!dragging.current || modeRef.current !== "free") return;
+      if (modeRef.current !== "free") return;
+      if (panning.current) {
+        const dx = e.clientX - lastPointer.current.x;
+        const dy = e.clientY - lastPointer.current.y;
+        lastPointer.current = { x: e.clientX, y: e.clientY };
+        // The camera's own right and up columns — the pan slides along what
+        // the reader currently sees, the view direction itself never turns.
+        _right.setFromMatrixColumn(camera.matrixWorld, 0);
+        _panUp.setFromMatrixColumn(camera.matrixWorld, 1);
+        const step = freePanOffset(dx, dy, camera.position.y, _right, _panUp);
+        const f = boundsRef.current;
+        const kept = clampToCity(
+          {
+            x: camera.position.x + step.x,
+            y: camera.position.y + step.y,
+            z: camera.position.z + step.z,
+          },
+          f?.bounds ?? null,
+          f?.centre ?? ORIGIN,
+          f?.surface,
+        );
+        camera.position.set(kept.x, kept.y, kept.z);
+        return;
+      }
+      if (!dragging.current) return;
       const dx = e.clientX - lastPointer.current.x;
       const dy = e.clientY - lastPointer.current.y;
       lastPointer.current = { x: e.clientX, y: e.clientY };
@@ -626,6 +709,15 @@ export function CameraRig() {
     };
     const onPointerUp = () => {
       dragging.current = false;
+      panning.current = false;
+    };
+    // A drag that ends outside the window must not leave the pan latched.
+    const onContextMenu = (e: MouseEvent) => {
+      if (modeRef.current === "free") e.preventDefault();
+    };
+    const onWindowBlur = () => {
+      dragging.current = false;
+      panning.current = false;
     };
     const onWheel = (e: WheelEvent) => {
       abortTween();
@@ -665,12 +757,16 @@ export function CameraRig() {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     el.addEventListener("wheel", onWheel, { passive: true });
+    el.addEventListener("contextmenu", onContextMenu);
+    window.addEventListener("blur", onWindowBlur);
     return () => {
       controls.removeEventListener("start", abortTween);
       el.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("contextmenu", onContextMenu);
+      window.removeEventListener("blur", onWindowBlur);
     };
   }, [gl, camera]);
 

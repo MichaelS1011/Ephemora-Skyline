@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cityClampRadius, clampToCity, PIVOT_Y } from "../src/components/CameraRig";
+import {
+  cityClampRadius,
+  clampToCity,
+  FREE_PAN_MAX_SCALE,
+  FREE_PAN_MIN_SCALE,
+  freePanOffset,
+  freePanScale,
+  PIVOT_Y,
+} from "../src/components/CameraRig";
 import {
   HERO_FRAMING,
   WORLD_AZIMUTH,
@@ -236,5 +244,136 @@ describe("die benannte Pose (§19.04)", () => {
       const kept = clampToCity(pose.position, layout.bounds, layout.centre, surface);
       expect(bitgleich(pose.position, kept), `${ziel.art} über der Straße`).toBe(true);
     }
+  });
+});
+
+/**
+ * Die Fund-Pose: der Voxel-Fokus (das Nahfeld am markierten Codestück) durch
+ * die benannte Achse. Vor der Verdrahtungerbast der Flug den Azimut der
+ * Live-Kamera — dieselbe Fundstelle kam von jeder Seite an. Beide Versprechen
+ * stehen hier: bitgleiche Wiederholung und eine Achse, die keine neue Zahl
+ * erfindet, sondern die der Datei-Pose.
+ */
+import { FUND_ABSTAND, fundPose } from "../src/city/kameraZiel";
+import { worldTargetForFinding } from "../src/city/waypoint";
+
+describe("die Fund-Pose (Voxel-Fokus auf der Achse der Datei)", () => {
+  const id = tourStops(stadt)[0]!.file.id;
+  const zeile = tourStops(stadt)[0]!.file.findings[0]!.line;
+
+  it("zweimal dieselbe Eingabe, bitgleich dieselbe Pose", () => {
+    const a = fundPose(stadt, id, zeile, aspect);
+    const b = fundPose(stadt, id, zeile, aspect);
+    expect(a, "der Fund hat eine Fundstelle").not.toBeNull();
+    expect(bitgleich(a!.position, b!.position)).toBe(true);
+    expect(bitgleich(a!.target, b!.target)).toBe(true);
+    expect(Object.is(a!.entfernung, b!.entfernung)).toBe(true);
+  });
+
+  it("das Blickziel ist exakt die Voxel-Adresse, die Flug und Schild lesen", () => {
+    const pose = fundPose(stadt, id, zeile, aspect)!;
+    const adresse = worldTargetForFinding(stadt, id, zeile)!;
+    expect(bitgleich(pose.target, adresse)).toBe(true);
+  });
+
+  it("die Kamera steht auf der Anflugachse der Datei-Pose, in der Tauchdistanz", () => {
+    const pose = fundPose(stadt, id, zeile, aspect)!;
+    const datei = zielPose(stadt, { art: "datei", id }, aspect)!;
+    // Richtung der benannten Achse, normalisiert — keine zweite Maßzahl.
+    const ax = datei.position.x - datei.target.x;
+    const ay = datei.position.y - datei.target.y;
+    const az = datei.position.z - datei.target.z;
+    const länge = Math.hypot(ax, ay, az);
+    expect(
+      bitgleich(pose.position, {
+        x: pose.target.x + (ax / länge) * FUND_ABSTAND,
+        y: pose.target.y + (ay / länge) * FUND_ABSTAND,
+        z: pose.target.z + (az / länge) * FUND_ABSTAND,
+      }),
+    ).toBe(true);
+    expect(Object.is(pose.entfernung, FUND_ABSTAND)).toBe(true);
+  });
+
+  it("dieselbe Fundstelle, anderer Eintrittsaspekt — dieselbe Achse", () => {
+    // Die Aspekt-Zahl gehört zur Benennung (der Fit braucht das Fenster),
+    // aber die ACHSE der Pose ist die Welt-Azimut-Achse: zwei Fenstergrößen
+    // drehen die Kamera nicht um den Fund herum.
+    const schmal = fundPose(stadt, id, zeile, 4 / 3)!;
+    const breit = fundPose(stadt, id, zeile, 21 / 9)!;
+    expect(bitgleich(schmal.target, breit.target)).toBe(true);
+    const quer = (p: typeof schmal) =>
+      Math.hypot(p.position.x - p.target.x, p.position.z - p.target.z) /
+      Math.max(1e-9, Math.abs(p.position.y - p.target.y));
+    // Dieselbe Steigung der Achse (Azimut + Elevation) — nur der Fit-Abstand
+    // der Datei-Pose, aus der die Achse gelesen wird, verschiebt den Stand
+    // längs der Achse nicht: Richtung normiert, Distanz konstant.
+    expect(quer(schmal)).toBeCloseTo(quer(breit), 9);
+    expect(
+      Object.is(
+        Math.hypot(
+          schmal.position.x - schmal.target.x,
+          schmal.position.y - schmal.target.y,
+          schmal.position.z - schmal.target.z,
+        ),
+        Math.hypot(
+          breit.position.x - breit.target.x,
+          breit.position.y - breit.target.y,
+          breit.position.z - breit.target.z,
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("ein Fund ohne Voxel und eine unbekannte Datei antworten null", () => {
+    expect(fundPose(stadt, "f-den-da-nicht-gibt", 1, aspect)).toBeNull();
+    expect(fundPose(stadt, id, 99999, aspect)).toBeNull();
+  });
+});
+
+/**
+ * Die rechte Maustaste: Pan im FREE-Modus. Die Shortcut-Liste verspricht
+ * „Right mouse button — pan" — der Handler trägt jetzt die Arithmetik, und
+ * diese Fälle halten sie fest, bevor irgendein Schild wieder lügt: die Szene
+ * folgt der Hand (Greif-Metapher), die Skala wächst mit der Lesehöhe und ist
+ * an beiden Enden gebunden, dieselbe Geste antwortet bitgleich, null Pixel
+ * verschiebt nichts.
+ */
+describe("die rechte Maustaste (Pan in der Lesedistanz)", () => {
+  const right = { x: 1, y: 0, z: 0 };
+  const up = { x: 0, y: 1, z: 0 };
+
+  it("schiebt entgegen der Ziehrichtung — die Szene folgt der Hand", () => {
+    const seitlich = freePanOffset(100, 0, 10, right, up);
+    expect(seitlich.x, "nach rechts ziehen schiebt die Kamera nach links").toBeLessThan(0);
+    expect(seitlich.y).toBe(0);
+    expect(seitlich.z).toBe(0);
+    const senkrecht = freePanOffset(0, 100, 10, right, up);
+    expect(senkrecht.y, "nach unten ziehen schiebt die Kamera nach oben").toBeGreaterThan(0);
+    expect(senkrecht.x).toBe(0);
+    // Die Achsen mischen sich nicht: die Kamera-eigenen Spalten tragen den
+    // Schritt, die Blickrichtung dreht der Pan nie.
+    expect(seitlich.z).toBe(0);
+    expect(senkrecht.z).toBe(0);
+  });
+
+  it("wächst mit der Lesehöhe und ist an beiden Enden gebunden", () => {
+    expect(freePanScale(2), "am Boden bleibt ein Schritt ein Schritt").toBeGreaterThan(0);
+    expect(freePanScale(120), "in der Übersicht deckt eine Geste mehr Fläche").toBeGreaterThan(
+      freePanScale(2),
+    );
+    expect(freePanScale(1e9), "kein Sprung im Hochhaus").toBe(FREE_PAN_MAX_SCALE);
+    expect(freePanScale(-5), "unter dem Boden kein Spiegelbild der Skala").toBe(
+      FREE_PAN_MIN_SCALE,
+    );
+    expect(freePanScale(NaN), "eine unlesbare Höhe fällt auf den kleinsten Schritt").toBe(
+      FREE_PAN_MIN_SCALE,
+    );
+  });
+
+  it("antwortet bitgleich auf dieselbe Geste und still auf null Pixel", () => {
+    const a = freePanOffset(37, -11, 42, right, up);
+    const b = freePanOffset(37, -11, 42, right, up);
+    expect(a).toEqual(b);
+    expect(freePanOffset(0, 0, 42, right, up)).toEqual({ x: 0, y: 0, z: 0 });
   });
 });

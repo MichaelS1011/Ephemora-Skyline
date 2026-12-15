@@ -24,13 +24,18 @@ describe("every scripted flight states its elevation", () => {
     expect(storeSrc).toMatch(/building\/tour[\s\S]{0,40}must pass an explicit value/);
   });
 
-  it("all four building/overview producers in the store carry elevation", () => {
-    // flyToDirOverview + navigateToFile + focusBuilding each build one literal
+  it("all scripted flight producers in the store state their angle", () => {
+    // flyToDirOverview + navigateToFile + focusBuilding + flyToVoxel each build
+    // one literal. A flight states its angle in one of two ways: an explicit
+    // `elevation` (the approach helper needs it) or an explicit `position` +
+    // `target` pair (a named pose from kameraZiel — the angle is IN the
+    // position, by construction). A producer that carries neither would
+    // inherit the live viewing angle, which is the drift this guard pins.
     const literals = storeSrc.match(/flyRequest: \{[\s\S]*?\},\n/g) ?? [];
-    const withElevation = literals.filter((l) => /elevation/.test(l));
-    // the fifth match is the interface default (`flyRequest: null`) and the
-    // reset helper — both spread or omit; only the three shot literals matter
-    expect(withElevation.length, `${literals.length} literals found`).toBeGreaterThanOrEqual(3);
+    const withAngle = literals.filter((l) => /elevation|position/.test(l));
+    // the remaining match is the reset helper (`{ ...rest, x, z, ... }`) —
+    // it spreads whatever its caller states.
+    expect(withAngle.length, `${literals.length} literals found`).toBeGreaterThanOrEqual(3);
   });
 
   it("CityScene's reveal flight passes the overviewShot elevation", () => {
