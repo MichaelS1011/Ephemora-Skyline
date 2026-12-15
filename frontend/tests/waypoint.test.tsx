@@ -24,6 +24,7 @@ import {
   type WorldTarget,
 } from "../src/city/waypoint";
 import { city, dir, file, finding } from "./helpers/cityFixture";
+import { fundPose } from "../src/city/kameraZiel";
 import { useStore } from "../src/stores/useStore";
 import { HudOverlay } from "../src/components/HudOverlay";
 import type { CityData } from "../src/city/types";
@@ -121,7 +122,11 @@ describe("the waypoint and the flight read one address", () => {
     ).not.toBeNull();
     expect(Number(fly.x.toFixed(6))).toBe(Number(target!.x.toFixed(6)));
     expect(Number(fly.z.toFixed(6))).toBe(Number(target!.z.toFixed(6)));
-    expect(Number((fly.targetY ?? -1).toFixed(6))).toBe(Number(target!.y.toFixed(6)));
+    // The flight carries the named pose (the explicit-pose branch reads
+    // position/target), so the voxel height rides in `target`, not the legacy
+    // `targetY` scalar.
+    expect(fly.target, "der Flug trägt die benannte Pose").toBeTruthy();
+    expect(Number(fly.target!.y.toFixed(6))).toBe(Number(target!.y.toFixed(6)));
   });
 
   it("says nothing about a file the payload cannot place", () => {
@@ -292,15 +297,47 @@ describe("the pill in the HUD", () => {
     expect(pill(), "keine offene Entscheidung, kein Wegweiser").toBeNull();
   });
 
-  it("flies the dock's own step when pressed, not a second flight", () => {
+  it("flies the teased finding itself when pressed, and opens no queue", () => {
     setState({ reviews: { [`${OPEN.id}#0`]: "reviewed" } });
     renderHud();
     const before = useStore.getState().focusedFindingKey;
     act(() => pill()!.click());
-    expect(useStore.getState().focusedFindingKey, "der Druck ist der Dock-Schritt").not.toBe(
-      before,
+    // The sign's aria says "fly there": no mode may open, the dock's Triage
+    // button stays the only door into a round.
+    expect(
+      useStore.getState().triageActive,
+      "ein Klick auf das Schild startet keine Triage",
+    ).toBe(false);
+    // The focus lands on the teased entry — the pill walks the NEXT OPEN
+    // finding, and OPEN already carries a verdict, so DECIDED is the tease.
+    expect(useStore.getState().focusedFindingKey, "der Druck fokussiert den Fund").toBe(
+      `${DECIDED.id}#0`,
     );
-    expect(useStore.getState().flyRequest, "und fliegt mit derselben Quelle").toBeTruthy();
+    expect(useStore.getState().focusedFindingKey).not.toBe(before);
+    // ...and the flight reads the findings list's own arithmetic: the exact
+    // voxel as target, the camera at the reading distance on the file's
+    // approach axis — the same landing a triage step takes, deterministically.
+    const cityData = useStore.getState().cityData!;
+    const pose = fundPose(
+      cityData,
+      DECIDED.id,
+      7,
+      window.innerWidth / window.innerHeight,
+    );
+    expect(pose, "der geteaserte Fund hat eine Fundstelle").not.toBeNull();
+    const fly = useStore.getState().flyRequest;
+    expect(fly, "und fliegt mit derselben Quelle").toBeTruthy();
+    expect(Number(fly!.x.toFixed(6))).toBe(Number(pose!.target.x.toFixed(6)));
+    expect(Number(fly!.z.toFixed(6))).toBe(Number(pose!.target.z.toFixed(6)));
+    // The explicit pose rides along: position + target exactly as fundPose
+    // names them (the rig's explicit-pose branch flies these verbatim).
+    const near = (a: number, b: number) => expect(Number(a.toFixed(9))).toBe(Number(b.toFixed(9)));
+    near(fly!.position!.x, pose!.position.x);
+    near(fly!.position!.y, pose!.position.y);
+    near(fly!.position!.z, pose!.position.z);
+    near(fly!.target!.x, pose!.target.x);
+    near(fly!.target!.y, pose!.target.y);
+    near(fly!.target!.z, pose!.target.z);
   });
 });
 

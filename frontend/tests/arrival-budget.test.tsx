@@ -320,6 +320,37 @@ describe("the moment a city arrives", () => {
     arrive();
     expect(consoleErrors).toEqual([]);
   });
+
+  it("raises the primer on a browser's first city and never again after the ✕", () => {
+    // The census above measures every arrival AFTER the first: any browser
+    // that once came through the real door (`setCityData`) carries the stamp
+    // and arrives quiet. This case is the first visit itself — the one
+    // arrival the budget grants one extra, collapsed, dismissible surface
+    // (the camera hint a first visitor otherwise stands without), the audit's
+    // answer to a city that explained nothing. The store above is seeded
+    // directly, so the door itself must open the primer here.
+    arrive();
+    expect(
+      host!.querySelector(".city-coach"),
+      "direkt gesetzte Daten sind kein Ankunftstor und heben nichts",
+    ).toBeNull();
+    act(() => useStore.getState().setCityData(ARRIVAL_CITY));
+    // A first city opens with the build cinematic, and the primer waits for
+    // the crane to finish (CoachMarks stands down while constructing). The
+    // canvas is stubbed here, so CityTree — who ends the build — never mounts;
+    // this case is about the raise, not the crane, so the build ends by hand.
+    act(() => useStore.setState({ buildPhase: "built" }));
+    expect(
+      host!.querySelector(".city-coach"),
+      "der Erstbesucher bekommt den Kamera-Hinweis",
+    ).not.toBeNull();
+    const close = host!.querySelector<HTMLButtonElement>(".start-coach-close");
+    expect(close, "der Primer ist schließbar").not.toBeNull();
+    act(() => close!.click());
+    expect(host!.querySelector(".city-coach"), "das ✕ schließt ihn").toBeNull();
+    act(() => useStore.getState().setCityData(ARRIVAL_CITY));
+    expect(host!.querySelector(".city-coach"), "und er kommt nie wieder").toBeNull();
+  });
 });
 
 describe("what the budget hides", () => {

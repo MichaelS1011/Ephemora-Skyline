@@ -10,7 +10,7 @@
  * move with them.
  */
 import { useEffect, useRef, useState } from "react";
-import { useStore } from "../stores/useStore";
+import { cityOnDisk, useStore } from "../stores/useStore";
 import { SEVERITY_CVD_COLOR, severityColor } from "../city/palette";
 import { playVerdict } from "../city/sound";
 import { CATEGORY_IDS, categoryMeta } from "../config/findingCategories";
@@ -19,6 +19,7 @@ import { findingContext } from "../findings/context";
 import { t, type DictKey, type Lang } from "../i18n";
 import type { CityFinding, FindingCategory, ReviewStatus } from "../city/types";
 import { AskLocalModel } from "./AskLocalModel";
+import { OpenInIde } from "./OpenInIde";
 
 /** Amber accent of the triage focus ring. */
 const FOCUS_COLOR = "var(--accent-gold)";
@@ -340,6 +341,10 @@ export function FindingRow({
   const lang = useStore((s) => s.prefs.lang);
   const colorblind = useStore((s) => s.prefs.colorblind);
   const setReview = useStore((s) => s.setReview);
+  // The card's "open in the editor" offer reads the same gate as the file
+  // panel: a city that exists on THIS disk (repo.owner === "local"). Nothing
+  // is sent anywhere — the link is built and opened in the browser alone.
+  const cityData = useStore((s) => s.cityData);
   // V1: exactly the row of the FIRST verdict of this visit carries the
   // persistence confirmation — and only while the write actually succeeded.
   const firstVerdictKey = useStore((s) => s.firstVerdictKey);
@@ -440,6 +445,18 @@ export function FindingRow({
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          {/* The most common next step on a finding: open it in the editor at
+              its own line. The same mechanism as the file panel's handoff row
+              (cityOnDisk gate, deep link, no server) — one click from the
+              card, not two panels away. */}
+          {cityData && cityOnDisk(cityData) && (
+            <OpenInIde
+              compact
+              filePath={filePath}
+              line={finding.line}
+              repoKey={`${cityData.repo.owner}/${cityData.repo.name}`}
+            />
+          )}
           {onOpenLine ? (
             <button
               type="button"

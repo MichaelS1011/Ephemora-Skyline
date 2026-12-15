@@ -32,8 +32,11 @@ const SEVERITIES = [
  * only repeats it for the eye, so colour and glyph are never sole carriers.
  * No pulse, no animation: the sign's whole job is to be noticeable WITHOUT
  * motion, which also keeps `prefers-reduced-motion` trivially honoured.
- * Its distance is the straight line in city units, and its click is the
- * dock's own stepper — no second flight path.
+ * Its distance is the straight line in city units, and its click keeps the
+ * promise its own aria makes ("fly there"): the camera flies to the teased
+ * finding — while a triage walks, that is the dock's next step; outside it,
+ * the findings list's own fly-and-focus. Triage is started by its dock
+ * button, not by a sign that never said "triage".
  */
 const WAYPOINT_EDGE = {
   left: { wordKey: "hud.wpLeft", arrow: "←", pos: "left-2 top-1/2 -translate-y-1/2" },
@@ -87,8 +90,8 @@ export function HudOverlay({ apiStatus }: HudOverlayProps) {
   const setLanguageFilter = useStore((s) => s.setLanguageFilter);
   const triageActive = useStore((s) => s.triageActive);
   const triageCursor = useStore((s) => s.triageCursor);
-  const startTriage = useStore((s) => s.startTriage);
   const nextTriage = useStore((s) => s.nextTriage);
+  const flyToFinding = useStore((s) => s.flyToFinding);
   const tourActive = useStore((s) => s.tourActive);
   const cameraInfo = useStore((s) => s.cameraInfo);
   const cameraMode = useStore((s) => s.cameraMode);
@@ -227,10 +230,11 @@ export function HudOverlay({ apiStatus }: HudOverlayProps) {
   // every external engine's answer belongs to the last full scan.
   const liveVisible = liveState.status !== "off" && liveState.analysisId === cityData.analysisId;
   // The screen-edge waypoint walks the dock's queue FORWARD to the next entry
-  // WITHOUT a verdict — exactly where the dock's ▶ would land, and the sign's
-  // target is computed by the same `worldTargetForFinding` the flight uses.
-  // While the city is still under its crane or the tour is walking the
-  // reader, the sign says nothing: one navigator at a time.
+  // WITHOUT a verdict — while a triage walks, that is exactly where the dock's
+  // ▶ would land — and the sign's target is computed by the same
+  // `worldTargetForFinding` the flight reads. While the city is still under
+  // its crane or the tour is walking the reader, the sign says nothing: one
+  // navigator at a time.
   const waypointFrom = triageActive ? triageCursor + 1 : 0;
   const waypointAt = nextOpenTriageIndex(queue, reviews, waypointFrom, 1);
   const waypointEntry = waypointAt >= 0 ? queue[waypointAt] : undefined;
@@ -248,6 +252,21 @@ export function HudOverlay({ apiStatus }: HudOverlayProps) {
           viewportAspect,
         )
       : null;
+  // The click keeps the sign's own promise ("fly there"): the camera flies to
+  // the teased finding. While a triage walks, the teased entry IS the dock's
+  // next step — nextTriage lands exactly there and flies the dock's flight.
+  // Outside the triage, the click is the findings list's own move (fly to the
+  // teased finding's voxel at the readable reading distance + focus, no queue
+  // opens); the dock's Triage button stays the one door into a round. A sign
+  // that says "fly" must not start a mode.
+  const onWaypointClick = (): void => {
+    if (triageActive) {
+      nextTriage();
+      return;
+    }
+    if (!waypointEntry) return;
+    flyToFinding(waypointEntry.file.id, waypointEntry.index);
+  };
 
   return (
     <>
@@ -611,7 +630,7 @@ export function HudOverlay({ apiStatus }: HudOverlayProps) {
         <button
           type="button"
           data-waypoint-edge={waypoint.side}
-          onClick={() => (triageActive ? nextTriage() : startTriage())}
+          onClick={onWaypointClick}
           aria-label={t(lang, "hud.wpAria", {
             dir: t(lang, WAYPOINT_EDGE[waypoint.side].wordKey),
             dist: Math.round(waypoint.distance),

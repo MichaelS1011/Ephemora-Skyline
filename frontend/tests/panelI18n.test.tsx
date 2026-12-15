@@ -13,8 +13,9 @@ import { ScanSummary } from "../src/components/ScanSummary";
 import { Minimap } from "../src/components/Minimap";
 import { ProfileChips } from "../src/components/ProfileChips";
 import { CoachMarks } from "../src/components/CoachMarks";
+import { FindingRow } from "../src/components/FindingCard";
 import { useStore } from "../src/stores/useStore";
-import { city, dir, file, provenance } from "./helpers/cityFixture";
+import { city, dir, file, finding, provenance } from "./helpers/cityFixture";
 import type { CityData, CityDir, CityFile } from "../src/city/types";
 
 /**
@@ -695,5 +696,68 @@ describe("InfoPanel-Klasse: kein hartes englisches JSX-Wort ohne Wörterbuch", (
     const here = resolve(fileURLToPath(import.meta.url), "..");
     const source = readFileSync(resolve(here, "../src/components/InfoPanel.tsx"), "utf-8");
     expect(englishWordsInJsxText(source)).toEqual([]);
+  });
+});
+
+/**
+ * Der häufigste nächste Schritt auf einem Fund — ihn im Editor an seiner
+ * eigenen Zeile öffnen — hing bisher nur in der Handübergabe-Zeile des
+ * File-Panels. Die Karte trägt jetzt denselben Mechanismus (dieselbe
+ * cityOnDisk-Sperre, derselbe Deep-Link, kein Server), als Icon im
+ * Aktionen-Cluster. Beide Fälle hier: vorhanden bei lokaler Stadt, still bei
+ * einer gehosteten — und der Link trägt Datei und Zeile, wie das Panel ihn
+ * baut.
+ */
+describe("die Fund-Karte bietet den Sprung in die IDE an", () => {
+  const IDE_ROOT_KEY = "ephemora-skyline.workspaceRoot:local/casebook";
+
+  const row = () =>
+    createElement(FindingRow, {
+      finding: finding({ severity: "P1", type: "SQL_INJECTION", line: 12 }),
+      index: 0,
+      filePath: "src/api/routes.ts",
+      reviewKey: "k",
+      review: null,
+      focused: false,
+      demo: false,
+    });
+
+  it("rendert die Aktion bei lokaler Stadt und öffnet denselben Deep-Link wie das Panel", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    localStorage.setItem(IDE_ROOT_KEY, "/tmp/probe");
+    try {
+      const host = await show(row(), "de");
+      const btn = host.querySelector<HTMLButtonElement>(
+        'button[aria-label*="/tmp/probe"][aria-label*="12"]',
+      );
+      expect(
+        btn,
+        "die Karte trägt die IDE-Aktion, ihr aria nennt absoluten Pfad und Zeile",
+      ).not.toBeNull();
+      await act(async () => btn!.click());
+      expect(open).toHaveBeenCalledTimes(1);
+      // vscode://file/{absoluter Pfad}:{zeile} — die absolute Kartei beginnt
+      // mit "/", daher der doppelte Schrägstrich nach file/: dasselbe Format,
+      // das die Handübergabe-Zeile des Panels baut.
+      expect(open).toHaveBeenCalledWith(
+        "vscode://file//tmp/probe/src/api/routes.ts:12",
+        "_self",
+      );
+    } finally {
+      open.mockRestore();
+      localStorage.clear();
+    }
+  });
+
+  it("bleibt still, wenn die Stadt nicht auf dieser Platte liegt", async () => {
+    const host = await show(row(), "de", {
+      cityData: cityData({
+        repo: { owner: "ephemora-skyline", name: "demo-city", branch: "main" },
+      }),
+    });
+    expect(
+      host.querySelector('button[aria-label*="vscode://"]'),
+      "eine gehostete Stadt bietet keinen lokalen Editor-Sprung an",
+    ).toBeNull();
   });
 });

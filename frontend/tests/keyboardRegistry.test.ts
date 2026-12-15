@@ -179,6 +179,54 @@ describe("the shortcut registry against the real handlers", () => {
     expect(stale, `listed but not handled: ${stale.join(", ")}`).toEqual([]);
   });
 
+  /**
+   * Maus-Gesten tragen keine Key-Codes — die beiden Wege darüber (jede Taste
+   * gelistet, jede Zeile von ihrem Besitzer bedient) laufen an ihnen leer. Ihr
+   * Nachweis ist die Stelle im Besitzer-Quelltext, die das Ereignis annimmt.
+   * Eine Geste ohne diesen Beweis ist eine tote Zeile — genau der Defekt, den
+   * das Audit an „Right mouse button — pan" gemessen hat: die Zeile nannte
+   * eine Geste, die kein Handler im FREE-Modus je nahm.
+   */
+  const GESTURE_PROOFS: Record<string, { file: string; markers: RegExp[] }> = {
+    camZoom: { file: "components/CameraRig.tsx", markers: [/addEventListener\(\s*"wheel"/] },
+    camDrag: {
+      file: "components/CameraRig.tsx",
+      markers: [/e\.button !== 0/, /dragging\.current = true/],
+    },
+    camRightPan: {
+      file: "components/CameraRig.tsx",
+      // Der Handler nimmt Button 2 an, rechnet die Pan-Arithmetik und
+      // unterdrückt das Browser-Menü, sonst endet jede Geste im Kontextmenü.
+      markers: [/e\.button === 2/, /freePanOffset\(/, /"contextmenu"/],
+    },
+    camOrbit: {
+      file: "components/Building.tsx",
+      markers: [/handleDoubleClick/, /focusBuilding\(/],
+    },
+    mapClick: { file: "components/Minimap.tsx", markers: [/onClick=\{handleClick\}/] },
+  };
+
+  it("maps every mouse-gesture row onto a handler its owner file really has", () => {
+    const dead: string[] = [];
+    for (const row of ROWS) {
+      if (row.codes.length > 0) continue;
+      // A row without an owner declares itself as the browser's own behavior
+      // (Tab reaching the minimap) — it names no handler of ours to prove.
+      if (row.owner === undefined) continue;
+      const proof = GESTURE_PROOFS[row.id];
+      if (!proof) {
+        dead.push(`${row.id}: no handler proof registered`);
+        continue;
+      }
+      expect(proof.file, `${row.id}: der Beweis liest den Besitzer selbst`).toBe(row.owner);
+      const source = readFileSync(SRC + proof.file, "utf8");
+      for (const marker of proof.markers) {
+        if (!marker.test(source)) dead.push(`${row.id}: ${marker} fehlt in ${proof.file}`);
+      }
+    }
+    expect(dead, `Gesten-Zeilen ohne lebenden Handler: ${dead.join("; ")}`).toEqual([]);
+  });
+
   it("names an owner file that exists and reads the handler from it", () => {
     for (const row of ROWS) {
       if (!row.owner) continue;

@@ -10,6 +10,10 @@ import {
   plotWorldPoints,
 } from "./worldFraming";
 import { surfaceForLayout } from "./worldSurface";
+// The voxel WORLD ADDRESS is the one arithmetic `waypoint.ts` owns (the flight
+// and the screen-edge sign read it); this module composes that address with a
+// named pose instead of restating the transform here.
+import { worldTargetForFinding } from "./waypoint";
 
 /**
  * MASTER-2027 §19.04 — a camera position as a NAMED INPUT.
@@ -30,16 +34,12 @@ import { surfaceForLayout } from "./worldSurface";
  * applied to that file's own body through the shared plot arithmetic — a
  * building framed like the share hero frames a city, not a new distance guess.
  *
- * THE FINDING, so this file is not read as the whole truth: the file FLIGHT
- * does not yet take this number. `useStore.ts:1200/1243` builds its shot from
- * a module-private `buildingShot` (unexported — a name cannot read it without
- * becoming the second copy this repo forbids), and the rig's approach for a
- * shot without an explicit pose KEEPS THE LIVE AZIMUTH (`CameraRig.tsx:672-690`),
- * so the arrival depends on where the camera came from. The rig's own
- * explicit-pose branch (`CameraRig.tsx:618-657`) is the consumer waiting for
- * these numbers: it flies a position and a target exactly as given, reduced
- * motion or not. Wiring `navigateToFile` to that branch is a useStore change
- * and was reported, not performed, in this round.
+ * THE FINDING, CLOSED: the file FLIGHT now takes this number.
+ * `useStore.navigateToFile` resolves the file's name through `zielPose` and
+ * hands position and target to the rig's explicit-pose branch
+ * (`CameraRig.tsx`), which flies them exactly as given — reduced motion or
+ * not — instead of keeping the live azimuth. The voxel dive of a finding
+ * flight reads `fundPose` below: the flagged cell on the named approach axis.
  */
 
 export type Ziel =
@@ -137,3 +137,50 @@ function poseAusFit(fit: {
 /** Re-exported so a consumer cannot drift the azimuth the name implies. */
 export const ZIEL_AZIMUTH = WORLD_AZIMUTH;
 export const ZIEL_FOV_DEG = WORLD_FOV_DEG;
+
+/**
+ * The readable dive distance the voxel-focus flight ships (Voxel-focus V3):
+ * close enough to read the flagged cell, far enough not to stand inside the
+ * facade. The number lives here now, because the dive is part of a NAMED pose
+ * — a caller that wants the dive asks this module, not its own constant.
+ */
+export const FUND_ABSTAND = 7;
+
+/**
+ * The pose of one FINDING: the flagged voxel as the look-at point, the camera
+ * on the SAME approach axis the file's named pose flies in on.
+ *
+ * Voxel-focus V3 flew this close-up with the rig's preserve-branch, so the
+ * arrival inherited the live azimuth: the same finding arrived from wherever
+ * the reader happened to come from. The direction now comes from `zielPose`
+ * ("datei") — same azimuth, same elevation, one arithmetic — and only the
+ * stand shrinks to the shipped dive distance. Same finding, same arrival,
+ * from every entry state. Null when the file, its placement or its line has
+ * no voxel: no approximation, no nearest cell.
+ */
+export function fundPose(
+  city: CityData,
+  fileId: string,
+  line: number,
+  aspect: number,
+): ZielPose | null {
+  const datei = zielPose(city, { art: "datei", id: fileId }, aspect);
+  const zielPunkt = worldTargetForFinding(city, fileId, line);
+  if (!datei || !zielPunkt) return null;
+  const achse = Math.hypot(
+    datei.position.x - datei.target.x,
+    datei.position.y - datei.target.y,
+    datei.position.z - datei.target.z,
+  );
+  if (achse < 1e-9) return null;
+  return {
+    position: {
+      x: zielPunkt.x + ((datei.position.x - datei.target.x) / achse) * FUND_ABSTAND,
+      y: zielPunkt.y + ((datei.position.y - datei.target.y) / achse) * FUND_ABSTAND,
+      z: zielPunkt.z + ((datei.position.z - datei.target.z) / achse) * FUND_ABSTAND,
+    },
+    target: { x: zielPunkt.x, y: zielPunkt.y, z: zielPunkt.z },
+    entfernung: FUND_ABSTAND,
+    fov: WORLD_FOV_DEG,
+  };
+}

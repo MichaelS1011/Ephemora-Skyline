@@ -18,7 +18,7 @@ import {
   tourStops,
   type CraneShot,
 } from "../city/layout";
-import { worldTargetForFinding } from "../city/waypoint";
+import { zielPose, fundPose } from "../city/kameraZiel";
 import { pilotRefusal, setFlying } from "../city/pilotMotion";
 import { driveRefusal, setDriving } from "../city/driveMotion";
 import { defaultOverviewPath } from "../city/overview";
@@ -50,7 +50,7 @@ import { loadPrefs, savePrefs, type Prefs } from "../prefs";
 import { EMPTY_LIVE_STATE, type LiveState, type PendingLiveScan } from "../live/types";
 import { mergeEngineGaps } from "../city/provenance";
 import { hasCityVisit, recordCityVisit } from "../recentCities";
-import { hasArrivedBefore, markArrived } from "../firstArrival";
+import { hasArrivedBefore, hasPrimerBeenShown, markArrived, markPrimerShown } from "../firstArrival";
 import { clearPendingRun } from "../pendingRun";
 import { anchorFor, verifyAnchorScannedAt, verifyScans, type VerifyReport } from "../verify";
 import {
@@ -86,9 +86,11 @@ export interface FlyRequest {
   elevation?: number;
   /**
    * Explicit camera position and look-at target. The share director uses this
-   * when it has already fitted the frame for the output aspect; it overrides
-   * the x/z/distance/overview derivation so the shot cannot swing around a
-   * stale viewpoint on its way to the hero pose.
+   * when it has already fitted the frame for the output aspect, and the store's
+   * NAMED flights use it since kameraZiel (`navigateToFile` → `zielPose`,
+   * `flyToVoxel` → `fundPose`): a pose that is already position + target
+   * states its viewing angle by construction, so the shot cannot swing around
+   * a stale viewpoint or inherit the live azimuth on its way in.
    */
   position?: { x: number; y: number; z: number };
   target?: { x: number; y: number; z: number };
@@ -274,6 +276,14 @@ interface AppState {
 
   /** Navigate to a specific file: drill into its district, select + fly. */
   navigateToFile: (fileId: string) => void;
+  /**
+   * Fly to ONE finding: drill into its district, select it, focus it, and land
+   * on the finding's own voxel at the readable reading distance — the same
+   * arithmetic the triage queue lands with (`flyToVoxel` → `fundPose`). This is
+   * the promise the waypoint sign makes ("fly there"): the flight goes to the
+   * teased finding itself, not to a file overview, and it opens no mode.
+   */
+  flyToFinding: (fileId: string, index: number) => void;
   /**
    * Select a building in place (click): drill into its district + select,
    * but WITHOUT any camera flight — the user's camera stays where it is.
@@ -721,6 +731,18 @@ function flyToDirOverview(
 }
 
 /**
+ * The window aspect a NAMED pose is fitted against. The store cannot see the
+ * canvas, so the window's own shape stands in — the same reading the HUD's
+ * waypoint cone performs. Same inputs still answer the same pose: the fit is
+ * a pure function of (city, target, aspect), and the aspect only changes when
+ * the window does.
+ */
+function viewportAspect(): number {
+  if (typeof window === "undefined") return 16 / 9;
+  return window.innerWidth / Math.max(1, window.innerHeight);
+}
+
+/**
  * The shot for one building: close enough to read its mass, far enough in to
  * still be drawn. A file whose own crown needs more distance than the level's
  * heat-grid band allows is framed at the band's edge with the eye line lifted
@@ -799,11 +821,14 @@ export function openTriageCount(list: TriageEntry[], reviews: ReviewMap): number
 
 /**
  * Voxel-focus V3: fly the camera close to the voxel that represents a
- * source line. The target arithmetic lives in `city/waypoint.ts` — the ONE
- * source both the flight and the screen-edge waypoint read (placement +
- * section base + cell, plus the 0.3 body lift Building applies).
- * No-op when the file/placement/layout has no materialized cell for the
- * line — the caller's previous flyRequest (building center) stays intact.
+ * source line. The WORLD ADDRESS of that voxel lives in `city/waypoint.ts`
+ * (the one source the flight and the screen-edge waypoint read); the POSE —
+ * where the camera stands to look at it — comes from `city/kameraZiel.ts`
+ * (`fundPose`): the flagged cell on the named file pose's approach axis.
+ * Deterministic: the same finding arrives from the same side no matter which
+ * camera state the reader flies in from. No-op when the file/placement/layout
+ * has no materialized cell for the line — the caller's previous flyRequest
+ * (building pose) stays intact.
  */
 function flyToVoxel(
   set: (partial: Partial<AppState>) => void,
@@ -811,15 +836,18 @@ function flyToVoxel(
   fileId: string,
   line: number,
 ): void {
-  const target = worldTargetForFinding(city, fileId, line);
-  if (!target) return;
+  const pose = fundPose(city, fileId, line, viewportAspect());
+  if (!pose) return;
   set({
     flyRequest: {
-      x: target.x,
-      z: target.z,
-      distance: 7,
+      // x/z name the same ground point the explicit target does — the rig's
+      // explicit-pose branch flies position/target and never reads them.
+      x: pose.target.x,
+      z: pose.target.z,
+      position: pose.position,
+      target: pose.target,
+      distance: pose.entfernung,
       duration: 1.0,
-      targetY: target.y,
       nonce: ++flyNonce,
     },
   });
@@ -1019,6 +1047,16 @@ export const useStore = create<AppState>((set, get) => {
       // is not happening on screen. Skip the schedule entirely.
       const seenBefore = hasCityVisit(data?.analysisId);
       const skipBuild = !seenBefore && prefersReducedMotion();
+      // The camera primer raises itself exactly once per browser: the first
+      // visitor otherwise stands in the city with no hint about drag, wheel or
+      // "?" (measured defect). It is the ONE deferred surface allowed to raise
+      // at this door, and the stamp — written here at raise time — is what
+      // keeps it a first-visit surface: a re-scan, a second city and a reload
+      // never raise it again, dismissed or not. The dock's "First look" row
+      // stays the explicit way back; setShowPrimer(true) from the dock asks,
+      // it does not re-raise.
+      const raisePrimer = !!data && !hasPrimerBeenShown();
+      if (raisePrimer) markPrimerShown();
       set({
         cityData: data,
         focusPath: restored.chain,
@@ -1045,7 +1083,9 @@ export const useStore = create<AppState>((set, get) => {
         showHeat: false,
         showSearch: false,
         showEpheVitrine: false,
-        showPrimer: false,
+        // The one exception to the fold above: on this browser's first city the
+        // camera primer stands (collapsed strip, one ✕), never again after.
+        showPrimer: raisePrimer,
         showShortcuts: false,
         cityOnly: false,
         selectedResident: null,
@@ -1269,23 +1309,43 @@ export const useStore = create<AppState>((set, get) => {
       const hit = findFileById(cityData, fileId);
       if (!hit) return;
       set({ focusPath: hit.chain, selectedUnit: { kind: "file", id: fileId } });
-      const layout = getDirLayout(cityData, hit.chain);
-      const placement = layout.buildings.find((b) => b.file.id === fileId);
-      if (placement) {
-        const shot = buildingShot(layout.bounds, placement.h);
+      // The file's NAMED pose (kameraZiel): the hero fit of the file's own
+      // body at the world azimuth — the same arrival from every entry state.
+      // The rig's explicit-pose branch flies position and target exactly as
+      // given, so a flight can no longer inherit the live viewing angle.
+      // Null (an unplaced file) keeps the level's overview flight.
+      const pose = zielPose(cityData, { art: "datei", id: fileId }, viewportAspect());
+      if (pose) {
         set({
           flyRequest: {
-            x: placement.x,
-            z: placement.z,
-            distance: shot.dist,
-            targetY: shot.targetY,
-            elevation: shot.elevation,
+            // x/z name the same ground point the explicit target does — the
+            // rig's explicit-pose branch flies position/target only.
+            x: pose.target.x,
+            z: pose.target.z,
+            position: pose.position,
+            target: pose.target,
+            distance: pose.entfernung,
             nonce: ++flyNonce,
           },
         });
       } else {
         flyToDirOverview(set, cityData, hit.chain);
       }
+    },
+
+    flyToFinding: (fileId, index) => {
+      const { cityData } = get();
+      if (!cityData) return;
+      const hit = findFileById(cityData, fileId);
+      const entry = hit?.file.findings[index];
+      if (!hit || !entry) return;
+      // Focus first, then fly: the finding card opens on the teased entry and
+      // the voxel flight (below) reads its pose — one landing, no second step.
+      set({ focusedFindingKey: findingKey(fileId, index) });
+      get().navigateToFile(fileId);
+      // Voxel-focus V3 — see startTriage: the file-level flight is overridden
+      // by the finding's own pose only when a cell exists for the line.
+      if (entry.line !== undefined) flyToVoxel(set, cityData, fileId, entry.line);
     },
 
     selectBuilding: (fileId) => {

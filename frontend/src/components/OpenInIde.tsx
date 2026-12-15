@@ -52,10 +52,18 @@ export function OpenInIde({
   filePath,
   line,
   repoKey,
+  compact = false,
 }: {
   filePath: string;
   line?: number;
   repoKey?: string;
+  /**
+   * Icon-only form for the finding card's action cluster: the same link, the
+   * same aria contract, one click. Without a configured root it falls back to
+   * the full setup block — an icon that silently built a broken link would be
+   * exactly the lie this component exists to avoid.
+   */
+  compact?: boolean;
 }) {
   const lang = useStore((s) => s.prefs.lang);
   const [root, setRoot] = useState(getWorkspaceRoot(repoKey));
@@ -132,6 +140,28 @@ export function OpenInIde({
 
   const absolute = resolveWorkspacePath(root, filePath);
   const hint = pathMissingHint(lang);
+  const openAria =
+    line != null
+      ? t(lang, "ide.openAriaLine", { path: absolute, editor: EDITOR_LABELS[editor], line })
+      : t(lang, "ide.openAria", { path: absolute, editor: EDITOR_LABELS[editor] });
+
+  // The card's one-click form: the very same deep link the panel builds, only
+  // without the switch and the spelled-out path — the aria (and the title)
+  // still names the absolute file, so the icon never opens unannounced.
+  if (compact) {
+    return (
+      <button
+        onClick={() => link && openDeepLink(link)}
+        disabled={!link}
+        aria-label={openAria}
+        title={openAria}
+        className="font-jetbrains text-[length:var(--fs-meta)] w-5 h-5 flex items-center justify-center rounded-xs transition-colors hover:brightness-125 disabled:opacity-40"
+        style={{ color: "#f2d5a0", background: "rgba(232,178,60,0.1)" }}
+      >
+        {"</>"}
+      </button>
+    );
+  }
 
   return (
     <div className="ide-control">
@@ -139,13 +169,7 @@ export function OpenInIde({
         <button
           onClick={() => link && openDeepLink(link)}
           disabled={!link}
-          aria-label={
-            // The absolute path, not the repo-relative one: this is the name
-            // of the file the editor will be asked for.
-            line != null
-              ? t(lang, "ide.openAriaLine", { path: absolute, editor: EDITOR_LABELS[editor], line })
-              : t(lang, "ide.openAria", { path: absolute, editor: EDITOR_LABELS[editor] })
-          }
+          aria-label={openAria}
           className="font-jetbrains text-[length:var(--fs-meta)] tracking-wide px-2 py-1 rounded-xs
                      transition-opacity hover:opacity-80 disabled:opacity-40 cursor-pointer"
           style={{

@@ -32,6 +32,46 @@ import { readStoredText, type StoredRead } from "./storageRead";
 
 const KEY = "ephemora-skyline-first-arrival:v1";
 const STAGE_KEY = "ephemora-skyline-arrival-stage:v1";
+const PRIMER_KEY = "ephemora-skyline-primer-shown:v1";
+
+/**
+ * Whether this browser has already been shown the camera primer.
+ *
+ * The primer is the ONE deferred surface a first city arrival may raise by
+ * itself: without it the first visitor stands in the city with no hint about
+ * drag, wheel or "?" (measured defect). It raises exactly once per browser —
+ * the stamp is written at RAISE time, so a re-scan, a second city and a reload
+ * never raise it again, dismissed or not. The dock's "First look" row stays the
+ * explicit way back: it asks, it does not re-raise.
+ *
+ * Same privacy shape as the arrival stamp: one boolean, no project name, no
+ * path — nothing a synced browser profile could read as a folder someone
+ * scanned. Storage that throws reads as "shown": an app that cannot remember
+ * must not nag on every reload.
+ */
+export function hasPrimerBeenShown(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(PRIMER_KEY) === "1";
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Stamp the primer as shown. Idempotent, like `markArrived`: written once, at
+ * the single place the primer raises (`useStore.setCityData`). A refused write
+ * is swallowed — the next arrival asks again rather than the hint never coming.
+ */
+export function markPrimerShown(): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (window.localStorage.getItem(PRIMER_KEY) === "1") return;
+    window.localStorage.setItem(PRIMER_KEY, "1");
+  } catch {
+    // Nothing remembered: the next arrival asks again rather than never.
+  }
+}
 
 /**
  * Whether this browser has shown a city before.
