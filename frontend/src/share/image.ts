@@ -1,14 +1,17 @@
 /** A local still from the same framed WebGL city used by the video recorder. */
+import type { Lang } from "../i18n";
 import type { CityData } from "../city/types";
 import {
   compositeFrame,
+  contextTop,
   drawCredit,
+  drawStillContext,
   findScene,
   type CompositeTelemetry,
   type FrameCanvas,
 } from "./capture";
 import { CAPTURE_FORMATS, framingBox, type FormatId } from "./formats";
-import { datePart, frameTexts, safeFilePart } from "./privacy";
+import { datePart, frameTexts, safeFilePart, stillContextInk } from "./privacy";
 
 export interface CityImage {
   blob: Blob;
@@ -17,6 +20,8 @@ export interface CityImage {
   height: number;
   cropped: number;
   drawnTexts: string[];
+  /** True when the demo honesty stamp was burned into this picture. */
+  demoMarked: boolean;
 }
 
 const STYLE_PROPS = ["position", "left", "top", "width", "height", "margin"] as const;
@@ -71,6 +76,7 @@ export async function captureCityImage(
   focusPath: string[],
   format: FormatId,
   showNames: boolean,
+  lang: Lang,
 ): Promise<CityImage> {
   const scene = findScene();
   if (!scene) throw new Error("no canvas");
@@ -87,12 +93,18 @@ export async function captureCityImage(
       scale: { x: 0, y: 0, skew: 1 },
       cropped: 0,
     };
-    compositeFrame(
+    const texts = frameTexts(city, focusPath, showNames);
+    compositeFrame(context as unknown as FrameCanvas, scene.canvas, output, texts, telemetry);
+    // The picture travels without the app around it, so it says what it is:
+    // caption, legend and — for a demo city — the honesty stamp, all fixed
+    // copy gated by privacy.ts. The stack starts below the project band when
+    // the names opt-in drew one.
+    const ink = stillContextInk(city, lang);
+    drawStillContext(
       context as unknown as FrameCanvas,
-      scene.canvas,
       output,
-      frameTexts(city, focusPath, showNames),
-      telemetry,
+      ink,
+      contextTop(output, showNames && texts.some((item) => item.slot === "project")),
     );
     drawCredit(context as unknown as FrameCanvas, output);
     const blob = await new Promise<Blob>((resolve, reject) => {
@@ -109,6 +121,7 @@ export async function captureCityImage(
       height: output.height,
       cropped: telemetry.cropped,
       drawnTexts: [...telemetry.drawnTexts],
+      demoMarked: ink.demoMark !== null,
     };
   });
 }

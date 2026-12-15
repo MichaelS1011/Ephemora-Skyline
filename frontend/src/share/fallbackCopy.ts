@@ -32,6 +32,8 @@ export type ShareKey =
   | "studio.names"
   | "studio.namesDisclosure"
   | "studio.namesFileNote"
+  | "studio.heroFraming"
+  | "studio.heroFramingDisclosure"
   | "studio.credit"
   | "studio.record"
   | "studio.stop"
@@ -75,6 +77,8 @@ export type ShareKey =
   | "image.preview"
   | "image.alt"
   | "image.crop"
+  | "image.caption"
+  | "image.demoMarked"
   | "image.download"
   | "image.share"
   | "image.shareFileOnly"
@@ -118,6 +122,17 @@ const COPY: Record<ShareKey, { en: string; de: string }> = {
   "studio.namesFileNote": {
     en: "The saved file has a generic name unless you enable names. No folder path is included.",
     de: "Die Datei bekommt einen neutralen Namen, solange du Namen nicht aktivierst. Ordnerpfade bleiben draußen.",
+  },
+  // The still's framing opt-out. On by default: a picture taken from whatever
+  // camera pose the visitor happened to leave is a random crop, and the film
+  // never was one — the still now starts on the same fitted pose.
+  "studio.heroFraming": {
+    en: "Frame the shot for me",
+    de: "Ausschnitt automatisch wählen",
+  },
+  "studio.heroFramingDisclosure": {
+    en: "The picture is taken from the fitted camera angle the film starts on. Uncheck it to shoot the view you have steered to.",
+    de: "Das Bild entsteht aus dem Kamerawinkel, auf dem auch der Film startet. Ohne Häkchen wird die aktuelle Ansicht aufgenommen.",
   },
   "studio.credit": {
     en: "Every file carries this mark, and it cannot be switched off",
@@ -208,6 +223,18 @@ const COPY: Record<ShareKey, { en: string; de: string }> = {
   "image.crop": {
     en: "About {n}% of the view was cropped for this format. Try another format if the city feels cut off.",
     de: "Für dieses Format wurden etwa {n}% der Ansicht abgeschnitten. Probiere ein anderes Format, falls die Stadt am Rand fehlt.",
+  },
+  // The still's "what is this" sentence, burned into the picture itself. A
+  // shared image travels without the app around it, so the picture says what
+  // it shows. Fixed copy, no project-derived part — it is drawn even when
+  // names are off (the gate for that is `stillContextInk` in privacy.ts).
+  "image.caption": {
+    en: "A codebase as a city — each building is one file",
+    de: "Eine Codebasis als Stadt — jedes Gebäude ist eine Datei",
+  },
+  "image.demoMarked": {
+    en: 'The picture carries the demo mark "{mark}".',
+    de: "Das Bild trägt die Demo-Kennzeichnung „{mark}“.",
   },
   "image.download": { en: "Save image", de: "Bild speichern" },
   "image.share": { en: "Share image", de: "Bild teilen" },

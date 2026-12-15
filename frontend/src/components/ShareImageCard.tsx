@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Lang } from "../i18n";
+import { t } from "../i18n";
 import type { CityImage } from "../share/image";
 import { tx } from "../share/fallbackCopy";
 import { CREDIT_TEXT } from "../share/capture";
@@ -74,6 +75,11 @@ export function ShareImageCard({
           ? tx(lang, "card.namesOn", { names: image.drawnTexts.join(", ") })
           : tx(lang, "card.namesOff")}
       </p>
+      {image.demoMarked && (
+        <p className="share-note">
+          {tx(lang, "image.demoMarked", { mark: t(lang, "hud.demoSynth") })}
+        </p>
+      )}
       <p className="share-subtle">{tx(lang, "card.mark", { mark: CREDIT_TEXT })}</p>
       <p className="share-subtle">
         {image.width} × {image.height} PNG · {image.fileName}
