@@ -104,10 +104,22 @@ export const SEVERITY_COLOR: Record<Severity, string> = {
   P2: "#ffd23f",
 };
 
-/** Okabe-Ito severity alarms — distinguishable under deuteranopia/protanopia. */
+/**
+ * Okabe-Ito severity alarms — distinguishable under deuteranopia/protanopia.
+ *
+ * P1 is the Okabe blue dropped ~two values darker (`#0072b2` → `#004069`), and
+ * the drop is a measurement, not a taste: the shipped blue stood at 1,62:1
+ * against the zenith the sky dome paints (`ENV.skyZenith`, Y 0,278) — an alarm
+ * beacon that melted into the sky it is supposed to crown. `#004069` holds
+ * 3,39:1 there while keeping every neighbour it has to stay clear of: the CVD
+ * window pair keeps 21,1 ΔE00 to its worst foe (floor 12, the pale is the
+ * binding tone), the vermilion 48,2, the amber 61,4, the transit livery 26,0
+ * (Lab76, floor 25), and the derived text ink lifts a step further toward
+ * white to keep its own 4,5:1 on the glass (`SEVERITY_TEXT_MIX_CVD` below).
+ */
 export const SEVERITY_CVD_COLOR: Record<Severity, string> = {
   P0: "#d55e00", // vermilion
-  P1: "#0072b2", // blue
+  P1: "#004069", // blue, darker than the Okabe anchor so the zenith floor holds
   P2: "#e69f00", // amber
 };
 
@@ -127,7 +139,11 @@ export function severityColor(sev: Severity, colorblind: boolean): string {
  * The binding ground is not the plaza but the horizon haze (`#e0e9e5`, Y 0,798)
  * under the glass's own 5 % sheen, and the mixes below are the smallest step
  * toward white that clears 4,5 there for each tone (58 % / 38 % / 0 and
- * 54 % / 60 % / 25 %). The half-hundredth between the previous table and this one
+ * 54 % / 68 % / 25 %). The CVD blue's step moved from 60 % to 68 % when the
+ * CVD P1 tone itself dropped darker for the zenith floor (see
+ * `SEVERITY_CVD_COLOR`): the same glass, the same floor, one hundredth past
+ * the first mix that clears it (4,53:1 on the haze field). The half-hundredth
+ * between the previous table and this one
  * is a model gap, not a taste gap: the case that judges these words composed the
  * tint over the ground and forgot the sheen, while the case that judges every
  * other ink on the shell included it. `frontend/tests/glas-chrome.test.ts` now
@@ -137,7 +153,7 @@ export function severityColor(sev: Severity, colorblind: boolean): string {
  * The signal itself keeps its pure tone: only the ink that spells a word lifts.
  */
 const SEVERITY_TEXT_MIX: Record<Severity, number> = { P0: 0.58, P1: 0.38, P2: 0 };
-const SEVERITY_TEXT_MIX_CVD: Record<Severity, number> = { P0: 0.54, P1: 0.6, P2: 0.25 };
+const SEVERITY_TEXT_MIX_CVD: Record<Severity, number> = { P0: 0.54, P1: 0.68, P2: 0.25 };
 
 export function severityTextColor(sev: Severity, colorblind: boolean): string {
   const mix = colorblind ? SEVERITY_TEXT_MIX_CVD[sev] : SEVERITY_TEXT_MIX[sev];
@@ -152,17 +168,41 @@ export const REVIEWED_BEACON_COLOR = "#29d398";
 /**
  * Three signals that are NOT severities and must never be read as such: the
  * wireframe a failing test suite draws around a building, the glow a passing
- * one lays at its base, and the ring a circular import puts at its foot. The
- * two reds carried the same value as `P0` while they lived as literals in
- * `Building.tsx`, which made an alarm-colour guard unable to tell a finding
- * from a red test. They keep their values; they no longer share a name with the
- * severity table. That the fail/pass pair is a red/green pair is a separate
- * open point — it is carried by shape (a wireframe cage against a base slab),
- * not by hue.
+ * one lays at its base, and the ring a circular import puts at its foot.
+ *
+ * The two reds used to carry the exact `P0` value, which made an alarm-colour
+ * guard unable to tell a finding from a red test — and a reader likewise. The
+ * switch-off now goes the other way: both tones are measured AWAY from `P0`
+ * past the palette floor of 8 ΔE00, under every vision type the palette is
+ * held to (`tests/hudLegibility.test.ts` pins the numbers):
+ *
+ * - `TEST_FAIL_COLOR` stays a red — a failing suite should read as a red
+ *   family member — but a darker crimson (`#c21830`, 10,7 ΔE00 from `P0` at
+ *   the worst vision type, 13,2 from the CVD vermilion). The CVD branch
+ *   deepens it to a maroon that keeps 26,5 ΔE00 from the vermilion the CVD
+ *   `P0` wears.
+ * - `CYCLE_RING_COLOR` leaves the alarm band entirely: a circular import is
+ *   not a severity, so the ring takes a magenta (`#8f0062`, 31,4 ΔE00 from
+ *   `P0`, 26,0 from the complexity ramp's magenta, 32,5 from the import
+ *   tubes' violet). The CVD branch lifts it to the Okabe reddish purple
+ *   `#cc79a7` — 34,3 ΔE00 from the CVD vermilion.
+ *
+ * That the fail/pass pair is a red/green pair is a separate open point — it
+ * is carried by shape (a wireframe cage against a base slab), not by hue.
  */
-export const TEST_FAIL_COLOR = "#ff2e4d";
+export const TEST_FAIL_COLOR = "#c21830";
 export const TEST_PASS_COLOR = "#29d398";
-export const CYCLE_RING_COLOR = "#ff2e4d";
+export const CYCLE_RING_COLOR = "#8f0062";
+const TEST_FAIL_CVD_COLOR = "#8a2432";
+const CYCLE_RING_CVD_COLOR = "#cc79a7";
+/** The fail wireframe's tone under the switch the user set. */
+export function testFailColor(colorblind: boolean): string {
+  return colorblind ? TEST_FAIL_CVD_COLOR : TEST_FAIL_COLOR;
+}
+/** The circular-import ring's tone under the switch the user set. */
+export function cycleRingColor(colorblind: boolean): string {
+  return colorblind ? CYCLE_RING_CVD_COLOR : CYCLE_RING_COLOR;
+}
 /** Chosen is gold; alarm red belongs to findings and cycles. */
 export const BUILDING_SELECTION = "#e8b23c";
 
@@ -333,6 +373,89 @@ export function churnColor(score: number, colorblind = false): string {
  * deleted together with the ground it was tuned for. Re-tune the band toward
  * dusk and the guard in `tests/hudLegibility.test.ts` is what tells you.
  */
+
+/**
+ * The far grid's alarm tiles, and why they are not the severity colours.
+ *
+ * The far-zoom cells are painted flat, unlit and tone-mapping-free — a data
+ * display, not architecture — so what a tile measures on screen is exactly the
+ * hex it is given, against the ground it stands on and the horizon haze behind
+ * it. On that band the severity hues themselves do not all survive: measured,
+ * `P1` reached only 1,88:1 / 2,11:1 and `P2` 1,04:1 / 1,17:1 against
+ * `ENV.ground` / `ENV.fog` — the mildest alarm was the one thing in the frame
+ * you could not see (the CVD amber sat at 1,62:1 / 1,82:1 for the same
+ * reason). `P0` in both profiles and the CVD blue clear the floor on their
+ * own, so they keep their tones.
+ *
+ * The dark tiles below are the same hue families, dipped until every rung
+ * holds 2,5:1 against BOTH surfaces in BOTH profiles (`heatTileColor`, pinned
+ * in `tests/hudLegibility.test.ts`); the severity hex stays the accent where
+ * it stands against a darker ground — beacons, bars, the HUD. What the dip
+ * costs is named, not hidden: with `P0` kept loud, the `P0`↔`P2` tile pair
+ * closes from 20,7 to 6,1 ΔE00 (dark tones compress CIEDE2000); the other two
+ * pairs hold 12,9 and 13,2. The far grid never carries rank by lightness
+ * alone — the hue ramp red → rust → olive-amber and the HUD legend carry it —
+ * and an invisible rung carries nothing at all.
+ */
+export const HEAT_TILE_COLOR: Record<Severity, { plain: string; cvd: string }> = {
+  P0: { plain: SEVERITY_COLOR.P0, cvd: SEVERITY_CVD_COLOR.P0 },
+  P1: { plain: "#a34e00", cvd: SEVERITY_CVD_COLOR.P1 },
+  P2: { plain: "#a58009", cvd: "#6a4a00" },
+};
+
+/** The far grid's tile for one severity, under the switch the user set. */
+export function heatTileColor(sev: Severity, colorblind: boolean): string {
+  const tile = HEAT_TILE_COLOR[sev];
+  return colorblind ? tile.cvd : tile.plain;
+}
+
+// ── Alarm glow (the bloom contract) ────────────────────────────────────────
+
+/**
+ * The full-quality path's bloom threshold, lifted out of `WorldCanvas.tsx` so
+ * the palette can hold the glow to it. Below this relative luminance a pixel
+ * does not bloom, which is why the beacons never glowed: the loudest severity
+ * tone measures 0,24 and the calmest alarm 0,68 — the threshold was 0,9 and
+ * the alarm band never crossed it.
+ */
+export const BLOOM_LUMINANCE_THRESHOLD = 0.9;
+
+/**
+ * The luminance every boosted alarm tone lands on, threshold plus a third:
+ * enough overshoot that a beacon edge half-blended into the sky still crosses
+ * (`(1,2 + 0,8) / 2 ≈ 1,0 > 0,9`), and — because EVERY tone is lifted to the
+ * SAME target — every severity glows with the same strength, instead of the
+ * darkest tone blooming hardest, which a bare `threshold / luminance` factor
+ * would have produced (the CVD blue would have glowed ~10× harder than the
+ * amber).
+ *
+ * The boost multiplies the LINEAR colour, so chromaticity is untouched: the
+ * bloom halo carries the severity hue, not a white blow-out. It is applied
+ * only where bloom exists (`WorldCanvas`'s full-quality path — `gfxLite`
+ * renders raw, where a boosted colour would clip to white) and only to alarm
+ * tones — the reviewed calm green is not an alarm and must not glow.
+ */
+const ALARM_GLOW_LUMINANCE = 1.2;
+
+/** Relative luminance (WCAG), the palette's own copy for its own contracts. */
+function relLumOf(hex: string): number {
+  const chan = (i: number): number => {
+    const s = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * chan(1) + 0.7152 * chan(3) + 0.0722 * chan(5);
+}
+
+/**
+ * The multiplier that lifts one alarm tone onto the glow band. Identity at or
+ * above the target; otherwise exactly the factor that lands on it — measured
+ * in `tests/hudLegibility.test.ts`, which asserts every severity tone in both
+ * profiles crosses `BLOOM_LUMINANCE_THRESHOLD` at the same luminance.
+ */
+export function alarmGlowFactor(hex: string): number {
+  const y = relLumOf(hex);
+  return y >= ALARM_GLOW_LUMINANCE ? 1 : ALARM_GLOW_LUMINANCE / y;
+}
 
 // ── Author territory colors (git blame districts) ─────────────────────────
 

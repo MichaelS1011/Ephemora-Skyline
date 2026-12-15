@@ -11,13 +11,14 @@ import { selectionContourGeometry } from "../city/selectionContour";
 import {
   languageColor,
   severityColor,
+  alarmGlowFactor,
   alarmWindowColors,
   landmarkBeamColor,
   REVIEWED_BEACON_COLOR,
-  TEST_FAIL_COLOR,
+  testFailColor,
   TEST_PASS_COLOR,
   BUILDING_SELECTION,
-  CYCLE_RING_COLOR,
+  cycleRingColor,
   ENV,
   type AlarmWindowTones,
 } from "../city/palette";
@@ -469,6 +470,22 @@ export function modeFactor(viewMode: ViewMode, alarm: boolean): number {
 }
 
 /**
+ * The beacon's shape code, one shape per severity, ALWAYS on.
+ *
+ * The beacon used to grow its distinguishing shape only under the CVD switch
+ * or a full review; the default view crowned every alarm with the same bare
+ * sphere, so `P0` against `P1` was hue-only — the one encoding the palette's
+ * own header forbids. The shapes are total over the severities (the cone for
+ * `P2` keeps the vocabulary complete even though the beacon's worst-severity
+ * rule can currently only produce `P0`/`P1`) and pairwise distinct, which
+ * `tests/hudLegibility.test.ts` pins. Pure — the guard imports it.
+ */
+export type BeaconShape = "octahedron" | "box" | "cone";
+export function beaconShapeFor(sev: Severity): BeaconShape {
+  return sev === "P0" ? "octahedron" : sev === "P1" ? "box" : "cone";
+}
+
+/**
  * Z-03 — the contour of the chosen tower.
  *
  * The selected file was marked where it meets the ground: a gold ring at
@@ -901,20 +918,20 @@ export function Building({
       mesh.setMatrixAt(i, barDummy.matrix);
       // A reviewed file calms its beacon to green; the stack has to calm with it
       // or the same building says "handled" and "look here" at the same time.
-      mesh.setColorAt(
-        i,
-        new THREE.Color(
-          dimColor(
-            fullyReviewed ? REVIEWED_BEACON_COLOR : severityColor(seg.severity, colorblind),
-            markerFactor,
-          ),
-        ),
-      );
+      const base = fullyReviewed ? REVIEWED_BEACON_COLOR : severityColor(seg.severity, colorblind);
+      const col = new THREE.Color(dimColor(base, markerFactor));
+      // The alarm stack crosses the bloom threshold (palette's glow contract):
+      // a bar that stays under 0.9 luminance never blooms, and a finding that
+      // does not glow is just another coloured box. Same target luminance for
+      // every tone, so no severity out-glows another. Calm green never boosts,
+      // and gfxLite renders raw — a boosted colour would clip to white there.
+      if (!gfxLite && !fullyReviewed) col.multiplyScalar(alarmGlowFactor(base));
+      mesh.setColorAt(i, col);
     });
     mesh.count = barSegments.length;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [barSegments, roofY, markerFactor, colorblind, fullyReviewed, barDummy]);
+  }, [barSegments, roofY, markerFactor, colorblind, fullyReviewed, barDummy, gfxLite]);
 
   const materials = useMemo(() => {
     if (voxelBody) return []; // voxel mode uses the shared cached materials
@@ -1433,21 +1450,26 @@ export function Building({
         };
 
   // Alarm beacon: shows the file's worst severity (critical ⇒ P0, high ⇒ P1).
-  // Colour alone never carries meaning — CVD mode (and reviewed calm state)
-  // switches to shape codes: P0 octahedron / P1 box / P2 cone.
+  // Colour alone never carries meaning, and it never did here by preference
+  // alone either: EVERY beacon names its class by shape — P0 octahedron /
+  // P1 box / P2 cone — in both profiles and in every review state. The old
+  // gate, which turned the shape code on only for the CVD switch or a full
+  // review, left the default view on bare spheres — a severity carried by
+  // hue only, the exact thing the encoding rules at the top of the palette
+  // forbid.
   const beaconSev: Severity = file.threatLevel === "critical" ? "P0" : "P1";
-  const shapeCoded = colorblind || fullyReviewed;
-  const beaconShape: "sphere" | "octahedron" | "box" | "cone" = !shapeCoded
-    ? "sphere"
-    : beaconSev === "P0"
-      ? "octahedron"
-      : beaconSev === "P1"
-        ? "box"
-        : "cone";
-  const beaconColor = dimColor(
-    fullyReviewed ? REVIEWED_BEACON_COLOR : severityColor(beaconSev, colorblind),
-    markerFactor,
-  );
+  const beaconShape = beaconShapeFor(beaconSev);
+  const beaconBase = fullyReviewed ? REVIEWED_BEACON_COLOR : severityColor(beaconSev, colorblind);
+  const beaconColor = dimColor(beaconBase, markerFactor);
+  // The alarm crosses the bloom threshold (palette's glow contract) — the
+  // beacon is the alarm's crown, and a crown under 0.9 luminance never glows.
+  // Same target luminance for every tone; calm green never boosts; gfxLite
+  // renders raw, where a boosted colour would clip to white.
+  const beaconMaterialColor = useMemo(() => {
+    const c = new THREE.Color(beaconColor);
+    if (!gfxLite && !fullyReviewed) c.multiplyScalar(alarmGlowFactor(beaconBase));
+    return c;
+  }, [beaconColor, beaconBase, gfxLite, fullyReviewed]);
   const detailMats = dimmed ? DETAIL_MATERIALS_DIMMED : DETAIL_MATERIALS;
 
   return (
@@ -1671,12 +1693,14 @@ export function Building({
         </group>
       )}
 
-      {/* Live test result: failures crack the building (red wireframe), passes glow green at the base */}
+      {/* Live test result: failures crack the building (red wireframe), passes glow green at the base.
+          The wireframe takes its tone from the switch (`testFailColor`) — a red
+          family member, but measured away from the severity red it used to share. */}
       {testsFailing && (
         <mesh position={[0, (h + 0.3) / 2 + 0.4, 0]}>
           <boxGeometry args={[w + 1.3, h + 1.6, d + 1.3]} />
           <meshBasicMaterial
-            color={TEST_FAIL_COLOR}
+            color={testFailColor(colorblind)}
             wireframe
             transparent
             opacity={dimmed ? 0.1 : 0.55}
@@ -1719,12 +1743,14 @@ export function Building({
 
       {/* Circular import warning: a thin line on the plinth, not a second
           ring competing with the selection. The X-ray lens keeps it at full
-          stroke; the body behind it has receded. */}
+          stroke; the body behind it has receded. The ring takes its tone from
+          the switch (`cycleRingColor`) — a magenta family member, measured
+          away from the severity red it used to share a value with. */}
       {inCycle && (
         <mesh position={[0, 0.11, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[Math.max(w, d) * 0.9, Math.max(w, d) * 0.935, 40]} />
           <meshBasicMaterial
-            color={CYCLE_RING_COLOR}
+            color={cycleRingColor(colorblind)}
             transparent
             opacity={xray ? XRAY_CYCLE_RING_OPACITY : 0.8}
             side={THREE.DoubleSide}
@@ -1904,19 +1930,19 @@ export function Building({
 
       {/* Alarm beacon — sized to match the legacy 0.28 sphere in every shape,
           and crowning the stack: the crown names the worst class by shape, the
-          height below it counts the findings. */}
+          height below it counts the findings. Tone-mapping-free, like the bar
+          stack: the beacon shows the severity tone the HUD legend swears by,
+          plus the glow factor the bloom contract asks for. */}
       {alarm && (
         <mesh ref={beaconRef} position={[0, roofY + barTop + 0.35, 0]}>
           {beaconShape === "octahedron" ? (
             <octahedronGeometry args={[0.34, 0]} />
           ) : beaconShape === "box" ? (
             <boxGeometry args={[0.4, 0.4, 0.4]} />
-          ) : beaconShape === "cone" ? (
-            <coneGeometry args={[0.3, 0.6, 12]} />
           ) : (
-            <sphereGeometry args={[0.28, 10, 10]} />
+            <coneGeometry args={[0.3, 0.6, 12]} />
           )}
-          <meshBasicMaterial color={beaconColor} />
+          <meshBasicMaterial color={beaconMaterialColor} toneMapped={false} />
         </mesh>
       )}
 

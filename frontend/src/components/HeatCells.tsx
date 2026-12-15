@@ -11,7 +11,7 @@ import { useLodFar } from "../hooks/useLodFar";
 import {
   complexityColor,
   churnColor,
-  severityColor,
+  heatTileColor,
   threatColor,
   UNCHECKED_COLOR,
 } from "../city/palette";
@@ -146,12 +146,16 @@ function fileHeatColor(
     );
     if (worst === 0)
       return tile(isUncheckedClean(file) ? UNCHECKED_COLOR : threatColor("safe", colorblind));
+    // The far grid paints the dark tile variants (`heatTileColor`), not the
+    // severity accents: a flat unlit tile is judged against the ground under
+    // it and the haze behind it, and the bare severity tones do not all hold
+    // 2,5:1 there (see palette.ts, `HEAT_TILE_COLOR`).
     return tile(
       worst === 3
-        ? severityColor("P0", colorblind)
+        ? heatTileColor("P0", colorblind)
         : worst === 2
-          ? severityColor("P1", colorblind)
-          : severityColor("P2", colorblind),
+          ? heatTileColor("P1", colorblind)
+          : heatTileColor("P2", colorblind),
     );
   }
   if (channel === "complexity") {
@@ -218,11 +222,11 @@ export function HeatCells({ layout }: { layout: DirLayout }) {
             : new THREE.Color(TIME_INK.notYet).lerp(new THREE.Color(TIME_INK.stood), timeShare)
           : heatChannel === "threat"
             ? state === "P0"
-              ? severityColor("P0", colorblind)
+              ? heatTileColor("P0", colorblind)
               : state === "P1"
-                ? severityColor("P1", colorblind)
+                ? heatTileColor("P1", colorblind)
                 : state === "P2"
-                  ? severityColor("P2", colorblind)
+                  ? heatTileColor("P2", colorblind)
                   : state === "unchecked"
                     ? UNCHECKED_COLOR
                     : threatColor("safe", colorblind)

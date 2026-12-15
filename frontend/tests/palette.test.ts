@@ -12,7 +12,11 @@ describe("severityColor", () => {
 
   it("pins the colorblind (Okabe-Ito) hexes exactly", () => {
     expect(severityColor("P0", true)).toBe("#d55e00");
-    expect(severityColor("P1", true)).toBe("#0072b2");
+    // Signal-Layer PDCA: the CVD blue dropped darker than the Okabe anchor
+    // (#0072b2 → #004069) so the beacon holds 3.39:1 against the zenith sky
+    // (was 1.62:1); every neighbour floor it has to keep is re-measured in
+    // farbband-palette / glas-chrome / trafficLivery / hudLegibility.
+    expect(severityColor("P1", true)).toBe("#004069");
     expect(severityColor("P2", true)).toBe("#e69f00");
   });
 

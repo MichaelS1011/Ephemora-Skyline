@@ -7,6 +7,7 @@ import { CityScene } from "./CityScene";
 import { GfxGovernor } from "./GfxGovernor";
 import { SceneBoundary } from "./SurfaceBoundary";
 import { useStore } from "../stores";
+import { BLOOM_LUMINANCE_THRESHOLD } from "../city/palette";
 import { WORLD_FOV_DEG } from "../city/worldFraming";
 import { writePoseParam, type CameraPose } from "../urlState";
 
@@ -206,7 +207,11 @@ export default function WorldCanvas({ dpr, lite, onSceneFail }: WorldCanvasProps
         quality settings show one picture. */}
       {!lite && (
         <EffectComposer enableNormalPass={false}>
-          <Bloom luminanceThreshold={0.9} intensity={0.22} mipmapBlur />
+          {/* The threshold is the palette's glow contract: the alarm tones
+              boost themselves onto it (see `alarmGlowFactor`), so the sky,
+              the ground and the facades — which never reach it — stay outside
+              the bloom the findings pay for. */}
+          <Bloom luminanceThreshold={BLOOM_LUMINANCE_THRESHOLD} intensity={0.22} mipmapBlur />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       )}

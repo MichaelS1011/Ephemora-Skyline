@@ -63,7 +63,12 @@ describe("jede Schweregrad-Farbe im Programm geht durch den Schalter", () => {
       "components/Tooltip.tsx",
     ]) {
       const text = readFileSync(path.join(SRC, rel), "utf-8");
-      expect(text, `${rel} consults no switched colour`).toContain("severityColor(");
+      // Signal-Layer PDCA: HeatCells paints the far grid through the dark tile
+      // variants (`heatTileColor`), which consult the same switch inside the
+      // palette — a switched call either way, so both spellings count.
+      expect(text, `${rel} consults no switched colour`).toMatch(
+        /(severityColor|heatTileColor)\(/,
+      );
       expect(text, `${rel} never reads prefs.colorblind`).toContain("prefs.colorblind");
     }
   });

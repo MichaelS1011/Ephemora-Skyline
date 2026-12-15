@@ -13,6 +13,9 @@ describe("the UX wave's copy and colour boundaries", () => {
   it("keeps selection out of the alarm red that findings and cycles own", () => {
     expect(BUILDING_SELECTION).not.toBe(ENV.selection);
     expect(BUILDING_SELECTION).not.toBe(CYCLE_RING_COLOR);
-    expect(CYCLE_RING_COLOR).toBe("#ff2e4d");
+    // Signal-Layer PDCA: the ring no longer wears the P0 hex — it moved to a
+    // magenta measured ≥ 8 ΔE00 from P0 under every vision type (pinned with
+    // the numbers in hudLegibility.test.ts).
+    expect(CYCLE_RING_COLOR).toBe("#8f0062");
   });
 });

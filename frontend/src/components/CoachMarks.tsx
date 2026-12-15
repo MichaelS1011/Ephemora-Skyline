@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { triageList, useStore } from "../stores/useStore";
-import { alarmWindowColors, CYCLE_RING_COLOR, ENV, heatLegendGradient } from "../city/palette";
+import { alarmWindowColors, cycleRingColor, ENV, heatLegendGradient } from "../city/palette";
 import { t, type DictKey } from "../i18n";
 import { openStudio } from "../share/studioBus";
 import { ts } from "./startCopy";
@@ -98,7 +98,7 @@ export function markerLegend(colorblind: boolean): LegendMarker[] {
       label: "legend.ring",
       meaning: "legend.ringMeaning",
       swatch: sw("transparent", {
-        border: `2px solid ${CYCLE_RING_COLOR}`,
+        border: `2px solid ${cycleRingColor(colorblind)}`,
         borderRadius: "50%",
       }),
     },

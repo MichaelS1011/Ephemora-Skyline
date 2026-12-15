@@ -2177,13 +2177,16 @@ describe("Die Typ-Skala der vier Platten trägt ihre Stufen als Token", () => {
     }
     // Nicht leerlaufend, und die Zahl, die diese Runde behauptet: die Flächen-
     // farbe als Wort fiel in drei der sechs Paarungen unter die Stufe — am
-    // tiefsten am blinden P1 („1 hoher Fund“) mit 3,06:1; das Wort trägt jetzt
-    // 8,75:1. P2/norm ist beide Male derselbe Ton (Mischung 0) — dort ist nichts
-    // gewonnen, nur die Regel erfüllt.
+    // tiefsten am blinden P1 („1 hoher Fund“). P2/norm ist beide Male derselbe
+    // Ton (Mischung 0) — dort ist nichts gewonnen, nur die Regel erfüllt.
+    // Signal-Layer PDCA: der CVD-P1-Ton selbst wurde für den Zenit-Kontrast
+    // dunkler gezogen (#0072b2 → #004069, siehe palette.ts), also fiel die
+    // reine Fläche tiefer durch (3,06 → 1,52) und die Wort-Tinte hob ihren
+    // Mix von 60 % auf 68 % — die Struktur der drei Fälle blieb dieselbe.
     expect(
       flachenFaelle,
       "die Flächenfarbe als Wort-Tinte müsste in genau drei Paarungen fallen",
-    ).toEqual(["P0:4.34", "P0/cvd:4.04", "P1/cvd:3.06"]);
+    ).toEqual(["P0:4.34", "P0/cvd:4.04", "P1/cvd:1.52"]);
     expect(
       Math.min(...wortSchwach),
       "die schwächste Wort-Tinte des Badge ist nicht mehr gerechnet worden",
