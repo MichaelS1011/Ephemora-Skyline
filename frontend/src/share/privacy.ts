@@ -9,17 +9,84 @@
  * opt-in off it decides none. The one other piece of ink is the fixed product
  * mark, burned into every exported frame and carrying no project-derived text.
  *
+ * The still has one more channel, and it answers to the same law:
+ * `stillContextInk` builds the caption, the legend and the demo stamp — every
+ * string of it comes from fixed product copy or the app's own language
+ * colour table, never from a path, a folder or a file name. It is drawn even
+ * when the names opt-in is off, which is exactly why it may carry no name.
+ *
  * Two more rules live here because they are about naming, not about pixels:
  * the download name stays generic until the person explicitly allows names,
  * and the caption numbers come out of the measured payload.
  */
 
 import type { CityData } from "../city/types";
+import { languageColor, languageLabel, topLanguages } from "../city/palette";
+import { HOSTED_DEMO_ID } from "../demo/hosted";
+import { t, type Lang } from "../i18n";
+import { tx } from "./fallbackCopy";
 
 /** One piece of text the compositor is allowed to draw into the picture. */
 export interface FrameText {
   text: string;
   slot: "project" | "level";
+}
+
+/** One legend swatch: a colour from the fixed language table and its name. */
+export interface LegendSwatch {
+  color: string;
+  label: string;
+}
+
+/**
+ * The fixed ink a still carries besides the mark and (opt-in) names: the
+ * "what is this" sentence, the compact legend and — only for the demo — the
+ * honesty stamp. Every string is product copy or app vocabulary; none of it
+ * is project-derived, so the names opt-in gates none of it.
+ */
+export interface StillContextInk {
+  caption: string;
+  swatches: LegendSwatch[];
+  explainers: string[];
+  /** Burned in only when the city is the demo (`isDemoCity`). */
+  demoMark: string | null;
+}
+
+/**
+ * Is this city the built-in demo?
+ *
+ * The demo announces itself in the HUD next to its name ("◈ Sample findings ·
+ * no scan"), but that line is DOM and can never reach an exported picture —
+ * so a demo still was indistinguishable from a real scan. Both carriers of
+ * the demo identity are product constants, not user data: the backend demo
+ * route names its repo `demo-city`, the hosted bake names its analysis
+ * `demo-001`. A real scan answers to neither and stays unmarked.
+ */
+export function isDemoCity(city: CityData | null): boolean {
+  if (!city) return false;
+  return city.repo.name === "demo-city" || city.analysisId === HOSTED_DEMO_ID;
+}
+
+/**
+ * The still's own context ink.
+ *
+ * The caption is one fixed sentence in the reader's language. The legend
+ * names at most three languages, and only from the app's own colour table —
+ * the same swatches the in-city legend shows — so a project named after a
+ * language cannot leak through a name that was never its own. The two
+ * explainers reuse the HUD's height and roof sentences, one vocabulary on
+ * both sides of the export.
+ */
+export function stillContextInk(city: CityData | null, lang: Lang): StillContextInk {
+  return {
+    caption: tx(lang, "image.caption"),
+    swatches: topLanguages(city?.languages ?? {}, 3).map((language) => ({
+      color: languageColor(language.name),
+      label: languageLabel(language.name),
+    })),
+    explainers: [t(lang, "hud.heightComplexity"), t(lang, "hud.roofFindings")],
+    demoMark: isDemoCity(city) ? t(lang, "hud.demoSynth") : null,
+  };
 }
 
 /** How many district names fit in the lower band before it stops being readable. */

@@ -62,6 +62,10 @@ export function ShareStudio() {
   const [format, setFormat] = useState<FormatId>("16x9");
   const [lengthId, setLengthId] = useState<string>("build");
   const [showNames, setShowNames] = useState(false);
+  // The still starts on the film's fitted pose unless the person keeps their
+  // own view. On by default: a picture taken from whatever camera position the
+  // visitor happened to leave is a random crop, and the film never was one.
+  const [heroFraming, setHeroFraming] = useState(true);
   const [imageResult, setImageResult] = useState<{
     image: CityImage;
     previewUrl: string;
@@ -159,8 +163,49 @@ export function ShareStudio() {
     // Captured with the click, like the take itself: the card below answers
     // for this picture, not for whatever the checkbox says when it is read.
     const namesAtCapture = showNames;
+    const framingAtCapture = heroFraming;
     try {
-      const image = await captureCityImage(cityData, focusPath, format, namesAtCapture);
+      // The still starts on the same fitted pose the film starts on — the
+      // heroShot arithmetic is the video path's, not a second one. Applied
+      // through the fly channel with duration 0: the rig writes the pose
+      // straight onto the camera, the framing wait below gives the renderer
+      // its pass, and the compositor copies a canvas that shows the pose.
+      if (framingAtCapture) {
+        const layout = getDirLayout(cityData, focusPath);
+        const [{ shareHeroShot }, { surfaceForLayout }] = await Promise.all([
+          import("../share/heroShot"),
+          import("../city/worldSurface"),
+        ]);
+        if (job !== imageJobRef.current) return;
+        const hero = shareHeroShot(
+          layout,
+          surfaceForLayout(layout, focusPath.length > 0),
+          preset.aspect,
+        );
+        useStore.getState().requestFly({
+          position: hero.position,
+          target: hero.target,
+          duration: 0,
+        });
+        await new Promise<void>((resolve) => {
+          let left = 2;
+          const step = (): void => {
+            if (left <= 0) return resolve();
+            left -= 1;
+            if (typeof requestAnimationFrame === "function") requestAnimationFrame(step);
+            else window.setTimeout(step, 16);
+          };
+          step();
+        });
+        if (job !== imageJobRef.current) return;
+      }
+      const image = await captureCityImage(
+        cityData,
+        focusPath,
+        format,
+        namesAtCapture,
+        lang,
+      );
       if (job !== imageJobRef.current) return;
       const previewUrl = URL.createObjectURL(image.blob);
       if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
@@ -336,6 +381,21 @@ export function ShareStudio() {
         <span className="share-names-disclosure">{tx(lang, "studio.namesDisclosure")}</span>
         <span className="share-names-disclosure">{tx(lang, "studio.namesFileNote")}</span>
       </label>
+
+      {media === "image" && (
+        <label className="share-names share-hero">
+          <input
+            type="checkbox"
+            checked={heroFraming}
+            disabled={imageBusy}
+            onChange={(e) => setHeroFraming(e.target.checked)}
+          />
+          <span className="share-names-title">{tx(lang, "studio.heroFraming")}</span>
+          <span className="share-names-disclosure">
+            {tx(lang, "studio.heroFramingDisclosure")}
+          </span>
+        </label>
+      )}
 
       <p className="share-mark">
         <span>{tx(lang, "studio.credit")}</span>

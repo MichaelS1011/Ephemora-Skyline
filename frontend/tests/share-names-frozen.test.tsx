@@ -19,6 +19,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ShareStudio } from "../src/components/ShareStudio";
+import { captureCityImage } from "../src/share/image";
+import { shareHeroShot } from "../src/share/heroShot";
 import { OPEN_STUDIO_EVENT } from "../src/share/studioBus";
 import { useStore } from "../src/stores/useStore";
 import type { CityData } from "../src/city/types";
@@ -93,14 +95,14 @@ vi.mock("../src/share/capture", async (importOriginal) => {
 });
 
 vi.mock("../src/share/image", () => ({
-  captureCityImage: async () => mocks.image,
+  captureCityImage: vi.fn(async () => mocks.image),
 }));
 
 vi.mock("../src/share/heroShot", () => ({
-  shareHeroShot: () => ({
+  shareHeroShot: vi.fn(() => ({
     position: { x: 0, y: 10, z: 10 },
     target: { x: 0, y: 0, z: 0 },
-  }),
+  })),
 }));
 
 vi.mock("../src/city/worldSurface", () => ({
@@ -141,6 +143,8 @@ beforeEach(() => {
     selectedUnit: null,
     prefs: { ...useStore.getInitialState().prefs, lang: "en" },
   });
+  vi.mocked(captureCityImage).mockClear();
+  vi.mocked(shareHeroShot).mockClear();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -164,8 +168,16 @@ async function mountStudio(): Promise<void> {
 }
 
 function checkbox(): HTMLInputElement {
-  const box = container.querySelector<HTMLInputElement>('.share-names input[type="checkbox"]');
+  const box = container.querySelector<HTMLInputElement>(
+    '.share-names:not(.share-hero) input[type="checkbox"]',
+  );
   if (!box) throw new Error("the studio has no names checkbox");
+  return box;
+}
+
+function heroCheckbox(): HTMLInputElement {
+  const box = container.querySelector<HTMLInputElement>('.share-hero input[type="checkbox"]');
+  if (!box) throw new Error("the studio has no framing checkbox");
   return box;
 }
 
@@ -174,6 +186,26 @@ async function click(el: Element | null | undefined): Promise<void> {
   await act(async () => {
     el.click();
   });
+}
+
+/**
+ * The image path now settles the camera pose over a few animation frames
+ * before it composites, so the click's promise chain crosses real timers.
+ * Poll — inside act — until the card is on the panel.
+ */
+async function waitForImage(): Promise<void> {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (
+      vi.mocked(captureCityImage).mock.calls.length > 0 &&
+      container.querySelector(".share-card")
+    ) {
+      return;
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+  throw new Error("the image never finished");
 }
 
 async function switchToVideo(): Promise<void> {
@@ -211,11 +243,60 @@ describe("the finished file answers for itself, not for the checkbox", () => {
     await mountStudio();
     const create = container.querySelector<HTMLButtonElement>("button.share-record");
     await click(create);
+    await waitForImage();
     expect(text()).toContain(NAMES_OFF);
     expect(text()).not.toContain("Names are burned into the picture");
     await click(checkbox());
     expect(checkbox().checked).toBe(true);
     expect(text()).toContain(NAMES_OFF);
     expect(text()).not.toContain("Names are burned into the picture");
+  });
+});
+
+// ── The still's framing (PDCA share-image package, fix 2) ──────────────────
+//
+// The film always started on the fitted hero pose; the still used whatever
+// camera position the visitor happened to leave — the studio's own error text
+// said so ("Move the camera and try again"). Now the still applies the same
+// pose through the same fly channel, and the checkbox is the one honest way
+// out: default on, because a random crop is the defect, not the pose.
+describe("the still starts on the film's pose unless the view is kept", () => {
+  it("frames the shot with the hero pose by default", async () => {
+    await mountStudio();
+    expect(heroCheckbox().checked).toBe(true);
+    const create = container.querySelector<HTMLButtonElement>("button.share-record");
+    await click(create);
+    await waitForImage();
+    expect(shareHeroShot).toHaveBeenCalledTimes(1);
+    const [layoutArg, surfaceArg, aspectArg] = vi.mocked(shareHeroShot).mock.calls[0]!;
+    expect(layoutArg).toBeTruthy();
+    expect(surfaceArg).toBeTruthy();
+    expect(aspectArg).toBe(16 / 9);
+    const fly = useStore.getState().flyRequest;
+    expect(fly?.position).toEqual({ x: 0, y: 10, z: 10 });
+    expect(fly?.target).toEqual({ x: 0, y: 0, z: 0 });
+    expect(fly?.duration).toBe(0);
+    // The still is captured in the studio's language, so its burned-in
+    // caption answers in the reader's language too.
+    expect(captureCityImage).toHaveBeenCalledWith(
+      city,
+      useStore.getState().focusPath,
+      "16x9",
+      false,
+      "en",
+    );
+  });
+
+  it("keeps the steered view when the framing checkbox is cleared", async () => {
+    await mountStudio();
+    await click(heroCheckbox());
+    expect(heroCheckbox().checked).toBe(false);
+    useStore.setState({ flyRequest: null });
+    const create = container.querySelector<HTMLButtonElement>("button.share-record");
+    await click(create);
+    await waitForImage();
+    expect(shareHeroShot).not.toHaveBeenCalled();
+    expect(useStore.getState().flyRequest).toBeNull();
+    expect(captureCityImage).toHaveBeenCalledTimes(1);
   });
 });
