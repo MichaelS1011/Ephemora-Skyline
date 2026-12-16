@@ -36,6 +36,7 @@ export function ForgeGuide({ onClose }: { onClose: () => void }) {
         ))}
       </ol>
       <ul className="forge-guide-keys">
+        <li>{forgeText(lang, "guide.move")}</li>
         <li>
           {forgeText(lang, "guide.blocks", {
             count: forgeCount(lang, FORGE_CATALOG.length),

@@ -5,8 +5,13 @@ import { raycastGrid } from "./targeting";
 export type PlayerView = "first" | "third";
 export type PlayerLook = { yaw: number; pitch: number };
 
-const THIRD_PERSON_DISTANCE = 4.8;
-const THIRD_PERSON_ELEVATION = 0.34;
+export const THIRD_PERSON_DISTANCE = 4.8;
+/** Rest elevation of the boom when the player looks straight ahead. */
+const BASE_ELEVATION = 0.34;
+/** Looking down lifts the camera over the shoulder; looking up drops it low, Minecraft-style. */
+const PITCH_ORBIT = 0.55;
+const ELEVATION_MIN = -0.25;
+const ELEVATION_MAX = 1.15;
 const AIM_DISTANCE = 2.4;
 const AIM_HEIGHT = 0.45;
 const CAMERA_CLEARANCE = 0.18;
@@ -21,7 +26,9 @@ export function avatarForward(yaw: number, target = new THREE.Vector3()): THREE.
 
 /**
  * Keeps the camera behind and above the avatar while its crosshair points ahead.
- * The boom shortens in front of blocks instead of pushing the view through them.
+ * The boom orbits with the look pitch — looking down raises it over the shoulder,
+ * looking up lowers it behind the back, so the view always follows the aim. The
+ * boom shortens in front of blocks instead of pushing the view through them.
  */
 export function applyThirdPersonCamera(
   camera: THREE.Camera,
@@ -29,11 +36,17 @@ export function applyThirdPersonCamera(
   yaw: number,
   pitch: number,
   graph: ForgeGraph,
+  distance = THIRD_PERSON_DISTANCE,
 ): void {
-  const horizontalDistance = THIRD_PERSON_DISTANCE * Math.cos(THIRD_PERSON_ELEVATION);
+  const elevation = THREE.MathUtils.clamp(
+    BASE_ELEVATION - pitch * PITCH_ORBIT,
+    ELEVATION_MIN,
+    ELEVATION_MAX,
+  );
+  const horizontalDistance = distance * Math.cos(elevation);
   desiredPosition.set(
     player.x + Math.sin(yaw) * horizontalDistance,
-    player.y + THIRD_PERSON_DISTANCE * Math.sin(THIRD_PERSON_ELEVATION),
+    player.y + distance * Math.sin(elevation),
     player.z + Math.cos(yaw) * horizontalDistance,
   );
 
@@ -46,9 +59,12 @@ export function applyThirdPersonCamera(
   }
 
   camera.position.copy(desiredPosition);
+  // The aim follows the full look direction, so the screen crosshair and the
+  // player's gaze stay the same line at every pitch.
+  const horizontalAim = Math.cos(pitch) * AIM_DISTANCE;
   camera.lookAt(
-    player.x - Math.sin(yaw) * AIM_DISTANCE,
-    player.y + AIM_HEIGHT + Math.sin(pitch) * 3,
-    player.z - Math.cos(yaw) * AIM_DISTANCE,
+    player.x - Math.sin(yaw) * horizontalAim,
+    player.y + AIM_HEIGHT + Math.sin(pitch) * AIM_DISTANCE,
+    player.z - Math.cos(yaw) * horizontalAim,
   );
 }

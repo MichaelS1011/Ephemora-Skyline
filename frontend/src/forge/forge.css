@@ -231,6 +231,11 @@
   width: 14px;
   height: 2px;
 }
+/* In third person the build ray starts at the avatar, not at the crosshair:
+   the dimmer crosshair keeps that parallax honest. */
+.forge-world[data-view="third"] .forge-crosshair {
+  opacity: 0.45;
+}
 .forge-world-readout {
   position: absolute;
   left: 20px;
@@ -249,7 +254,7 @@
 }
 .forge-world-readout strong {
   font:
-    600 11px/1.4 ui-monospace,
+    600 12px/1.4 ui-monospace,
     monospace;
 }
 .forge-world-readout span {
@@ -1334,7 +1339,7 @@
   border-radius: 6px;
   cursor: pointer;
 }
-.forge-inspector-swatch[aria-pressed='true'] {
+.forge-inspector-swatch[aria-pressed="true"] {
   outline: 2px solid #f2efe8;
   outline-offset: 2px;
 }

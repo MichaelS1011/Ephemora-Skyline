@@ -8,7 +8,7 @@ export const WATER_SURFACE_Y = 0.08;
 export const DEFAULT_TERRAIN_SEED = 1701;
 
 export type TerrainBlockKind =
-  "grass" | "earth" | "sand" | "stone" | "trunk" | "leaves" | "water" | "cloud";
+  "grass" | "path" | "earth" | "sand" | "stone" | "trunk" | "leaves" | "water" | "cloud";
 
 export type TerrainBlock = {
   readonly kind: TerrainBlockKind;
@@ -39,11 +39,12 @@ type Column = {
   readonly x: number;
   readonly z: number;
   readonly height: number;
-  readonly surface: "grass" | "sand" | "stone" | "water";
+  readonly surface: "grass" | "path" | "sand" | "stone" | "water";
 };
 
 const BATCH_ORDER: readonly TerrainBlockKind[] = [
   "grass",
+  "path",
   "earth",
   "sand",
   "stone",
@@ -252,6 +253,16 @@ export function createTerrainLayout(seed = DEFAULT_TERRAIN_SEED): TerrainLayout 
       columns.get(`${column.x}:${column.z - TERRAIN_BLOCK_SIZE}`)?.surface === "water" ||
       columns.get(`${column.x}:${column.z + TERRAIN_BLOCK_SIZE}`)?.surface === "water";
     if (touchesWater) columns.set(`${column.x}:${column.z}`, { ...column, surface: "sand" });
+  }
+
+  // A pale path ring hugs the build plot so its edge reads from inside — the
+  // walk clamp would otherwise stop at an invisible wall. Only grass is
+  // recolored: pond shores keep their sand, cliffs keep their stone.
+  const ringRadius = BUILD_HALF_EXTENT + TERRAIN_BLOCK_SIZE;
+  for (const column of columns.values()) {
+    if (column.surface !== "grass" || isBuildArea(column.x, column.z)) continue;
+    if (Math.max(Math.abs(column.x), Math.abs(column.z)) !== ringRadius) continue;
+    columns.set(`${column.x}:${column.z}`, { ...column, surface: "path" });
   }
 
   smoothTerrainHeights(columns);

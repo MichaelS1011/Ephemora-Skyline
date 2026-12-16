@@ -125,6 +125,23 @@ describe("FORGE deterministic voxel terrain", () => {
     expect(blocks.some((block) => block.kind === "cloud" && block.y > 18)).toBe(true);
   });
 
+  it("rings the build plot with a path border recolored from grass only", () => {
+    const blocks = allBlocks(createTerrainLayout());
+    const path = blocks.filter((block) => block.kind === "path");
+    const radius = BUILD_HALF_EXTENT + TERRAIN_BLOCK_SIZE;
+
+    expect(path.length).toBeGreaterThan(50);
+    expect(path.every((block) => Math.max(Math.abs(block.x), Math.abs(block.z)) === radius)).toBe(
+      true,
+    );
+    expect(path.every((block) => !intersectsBuildArea(block))).toBe(true);
+    // The ring recolors grass only: pond shores stay sand, cliffs stay stone,
+    // and every recolored block keeps the flat surface silhouette.
+    expect(blocks.some((block) => block.kind === "sand")).toBe(true);
+    expect(blocks.some((block) => block.kind === "stone" && block.y > 0)).toBe(true);
+    expect(path.every((block) => block.sy === TERRAIN_BLOCK_SIZE)).toBe(true);
+  });
+
   it("stays inside the instance and color-plus-shadow draw budgets", () => {
     for (const seed of [0, 1, 1701, 987654]) {
       const layout = createTerrainLayout(seed);

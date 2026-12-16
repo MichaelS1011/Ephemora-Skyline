@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { act, Children, isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Vector3 } from "three";
-import { VoxelWorld } from "../src/forge/world/VoxelWorld";
+import { VoxelWorld, spawnDelaysFor } from "../src/forge/world/VoxelWorld";
 import { useForgeStore } from "../src/forge/store";
 import { useStore } from "../src/stores/useStore";
 import { mount, unmount } from "./helpers/forgeDom";
@@ -171,15 +171,20 @@ describe("FORGE world scene boundary", () => {
       act(() => window.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true })));
     }
     act(() => frame?.({}, 0.05));
-    expect(camera.position.x).toBeCloseTo(0.1767767, 5);
-    expect(camera.position.z).toBeCloseTo(5.8232233, 5);
+    // Steps feed a damped velocity (rate 14): the first frame is shorter than
+    // the steady-state step, and the sprint frame starts from that velocity.
+    const accel = 1 - Math.exp(-14 * 0.05);
+    const walkVelocity = (5 / Math.SQRT2) * accel;
+    expect(camera.position.x).toBeCloseTo(walkVelocity * 0.05, 5);
+    expect(camera.position.z).toBeCloseTo(6 - walkVelocity * 0.05, 5);
 
     camera.position.x = 0;
     camera.position.z = 6;
     act(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" })));
     act(() => frame?.({}, 0.05));
-    expect(camera.position.x).toBeCloseTo(0.3535534, 5);
-    expect(camera.position.z).toBeCloseTo(5.6464466, 5);
+    const sprintVelocity = walkVelocity + (7.5 / Math.SQRT2 - walkVelocity) * accel;
+    expect(camera.position.x).toBeCloseTo(sprintVelocity * 0.05, 5);
+    expect(camera.position.z).toBeCloseTo(6 - sprintVelocity * 0.05, 5);
   });
 
   it("blocks walking into a block and clamps vertical movement", () => {
@@ -505,14 +510,18 @@ describe("FORGE player avatar and camera view", () => {
     act(() => frame?.({}, 0.05));
 
     expect(camera.getWorldDirection).not.toHaveBeenCalled();
-    expect(camera.position.x - before.x).toBeCloseTo(-Math.sin(0.08) * 0.25, 5);
-    expect(camera.position.z - before.z).toBeCloseTo(-Math.cos(0.08) * 0.25, 5);
+    // One damped step: the velocity ramps in at rate 14 during this frame.
+    const step = 5 * (1 - Math.exp(-14 * 0.05)) * 0.05;
+    expect(camera.position.x - before.x).toBeCloseTo(-Math.sin(0.08) * step, 5);
+    expect(camera.position.z - before.z).toBeCloseTo(-Math.cos(0.08) * step, 5);
     expect(document.pointerLockElement).toBe(canvas);
   });
 
   it("keeps block collision and vertical movement in Third Person", () => {
     useForgeStore.getState().place([0, 4], "forge-text");
-    camera.position.set(0, 1.7, 5.25);
+    // The player starts just outside the block's collision zone (~5.075): one
+    // damped step (≈0.126) reaches it, so the blocked frame must not move.
+    camera.position.set(0, 1.7, 5.15);
     const host = mount(<VoxelWorld />);
     enterThirdPerson(host);
     act(() => frame?.({}, 0.05));
@@ -542,5 +551,30 @@ describe("FORGE player avatar and camera view", () => {
     act(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true })));
     act(() => frame?.({}, 0.05));
     expect(camera.position.y).toBeCloseTo(ceiling, 5);
+  });
+});
+
+describe("FORGE block spawn schedule", () => {
+  const nodes = (ids: string[]) => ids.map((id) => ({ id }));
+
+  it("staggers a fresh world, pops single placements at once and caps the cascade", () => {
+    expect(spawnDelaysFor(null, nodes(["a", "b", "c"]))).toEqual(
+      new Map([
+        ["a", 0],
+        ["b", 0.045],
+        ["c", 0.09],
+      ]),
+    );
+    expect(spawnDelaysFor(new Set(["a", "b"]), nodes(["a", "b", "c"]))).toEqual(
+      new Map([["c", 0]]),
+    );
+
+    const cascade = spawnDelaysFor(
+      null,
+      nodes(Array.from({ length: 20 }, (_, index) => `block-${index + 1}`)),
+    );
+    expect(cascade.size).toBe(20);
+    expect(cascade.get("block-20")).toBe(0.5);
+    expect(cascade.get("block-12")).toBeLessThan(0.5);
   });
 });

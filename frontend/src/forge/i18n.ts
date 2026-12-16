@@ -99,8 +99,8 @@ const COPY = {
   "readiness.connect": { en: "Connect now →", de: "Jetzt verbinden →" },
 
   "controls.build": {
-    en: "WASD move · Mouse/arrows look · Click/Enter place · Right-click/Delete remove · Space/C up/down",
-    de: "WASD gehen · Maus/Pfeile umsehen · Klick/Enter platzieren · Rechtsklick/Delete entfernen · Leertaste/C hoch/runter",
+    en: "WASD move · Mouse/arrows look · Click/Enter place · Right-click/Delete remove · Space/C up/down · Scroll/1–0 pick · E library",
+    de: "WASD gehen · Maus/Pfeile umsehen · Klick/Enter platzieren · Rechtsklick/Delete entfernen · Leertaste/C hoch/runter · Mausrad/1–0 wählen · E Bibliothek",
   },
   "controls.connect": {
     en: "Click a block · Choose an output · Choose a matching input",
@@ -260,8 +260,8 @@ const COPY = {
   "world.targetBlock": { en: "{target} · {block}", de: "{target} · {block}" },
   "world.outOfReach": { en: "No target in reach", de: "Kein Ziel in Reichweite" },
   "world.locked": {
-    en: "Mouse active · WASD move · Shift run · Space up · C down",
-    de: "Maus aktiv · WASD gehen · Shift rennen · Leertaste hoch · C runter",
+    en: "Mouse active · WASD move · Shift run · Scroll picks a block · Space up · C down",
+    de: "Maus aktiv · WASD gehen · Shift rennen · Mausrad Block wählen · Leertaste hoch · C runter",
   },
   "world.unlocked": {
     en: "Click places a block and captures the mouse · Arrow keys also work without mouse lock",
@@ -412,6 +412,10 @@ const COPY = {
   },
   "guide.close": { en: "Got it", de: "Verstanden" },
   "guide.reopen": { en: "How FORGE works", de: "So funktioniert FORGE" },
+  "guide.move": {
+    en: "Walk with WASD and Shift, look with the mouse or the arrow keys, switch the view with F5.",
+    de: "Laufen mit WASD und Shift, umsehen mit Maus oder Pfeiltasten, Ansicht wechseln mit F5.",
+  },
 
   "inspector.kicker": { en: "PLACED BLOCK", de: "PLATZIERTER BAUSTEIN" },
   "inspector.title": { en: "Block details", de: "Baustein-Details" },

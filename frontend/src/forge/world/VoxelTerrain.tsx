@@ -7,6 +7,8 @@ const PALETTE = {
   fog: "#b7e3e8",
   grassTop: "#78ad4f",
   grassFringe: "#81b653",
+  pathTop: "#d8cfae",
+  pathSide: "#8a6f4d",
   earth: "#87633f",
   earthDeep: "#6f5038",
   sand: "#e4ce92",
@@ -56,6 +58,8 @@ function blockGeometry(kind: TerrainBlockKind): THREE.BufferGeometry {
             : localY < -0.25
               ? PALETTE.earthDeep
               : PALETTE.earth;
+    } else if (kind === "path") {
+      hex = ny > 0.5 ? PALETTE.pathTop : PALETTE.pathSide;
     } else if (kind === "earth") {
       hex = localY > 0.1 ? PALETTE.earth : PALETTE.earthDeep;
     } else if (kind === "sand") {
@@ -144,7 +148,7 @@ export function VoxelTerrain() {
   return (
     <>
       <color attach="background" args={[PALETTE.sky]} />
-      <fog attach="fog" args={[PALETTE.fog, 46, 96]} />
+      <fog attach="fog" args={[PALETTE.fog, 58, 128]} />
       <group name="forge-terrain" dispose={null}>
         {RENDER_BATCHES.map((batch) => (
           <instancedMesh
